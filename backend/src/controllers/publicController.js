@@ -1,5 +1,6 @@
 const userService = require('../services/userService');
 const interactionService = require('../services/interactionService');
+const senderHintsService = require('../services/senderHintsService');
 
 function toPublicProfile(user) {
   return {
@@ -25,6 +26,10 @@ async function getPublicProfile(req, res) {
 }
 
 async function createAnonymousResponse(req, res) {
+  // Anonymous voters only: a signed-in voter's vote is attributed to them.
+  const senderHints = req.auth?.userId
+    ? null
+    : await senderHintsService.buildSenderHints(req, req.body.clientHints);
   const result = await interactionService.createAnonymousResponse({
     identifier: req.body.identifier,
     shareCode: req.body.shareCode,
@@ -34,6 +39,7 @@ async function createAnonymousResponse(req, res) {
     sessionId: req.body.sessionId,
     pendingToken: req.body.pendingToken,
     fromUserId: req.auth?.userId || null,
+    senderHints,
   });
   return res.status(201).json(result);
 }

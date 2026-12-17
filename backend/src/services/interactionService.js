@@ -397,6 +397,7 @@ async function createAnonymousResponse({
   sessionId,
   fromUserId = null,
   pendingToken: clientPendingToken = null,
+  senderHints = null,
 }) {
   const normalizedType = normalizeType(type);
   const rawIdentifier = (shareCode || identifier || '').trim();
@@ -497,6 +498,8 @@ async function createAnonymousResponse({
         source,
         sessionId: sessionId || null,
       },
+      // Only anonymous votes carry hints; a signed-in voter is already named.
+      ...(!fromUserId && senderHints ? { senderHints } : {}),
     }),
   ]);
 
@@ -1167,6 +1170,9 @@ async function finalizePendingInteraction({ token, currentUserId }) {
         pendingReveal: false,
         finalizedFromPending: true,
       };
+      // The voter is now named, so their device and area hints have no use;
+      // drop them instead of keeping data nobody needs.
+      existingAnonymous.set('senderHints', undefined);
       await existingAnonymous.save();
     } catch (error) {
       if (error && error.code === 11000) {
