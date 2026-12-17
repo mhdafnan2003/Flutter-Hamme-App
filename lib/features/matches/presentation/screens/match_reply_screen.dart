@@ -22,14 +22,12 @@ class MatchReplyScreen extends StatefulWidget {
     required this.match,
     required this.currentUserImageUrl,
     this.onDismiss,
-    this.continueWhenUnavailable = false,
     this.showSafetyActions = true,
   });
 
   final MatchRecord match;
   final String? currentUserImageUrl;
   final VoidCallback? onDismiss;
-  final bool continueWhenUnavailable;
   final bool showSafetyActions;
 
   @override
@@ -383,32 +381,6 @@ class _MatchReplyScreenState extends State<MatchReplyScreen> {
                               ),
                               child: RevealButton(
                                 onPressed: () => _openSenderHints(context),
-                              ),
-                            ),
-                          ],
-                          if (_isAnonymous &&
-                              widget.continueWhenUnavailable) ...[
-                            const SizedBox(height: 12),
-                            SizedBox(
-                              width: 305,
-                              height: 62,
-                              child: ElevatedButton(
-                                onPressed: _dismiss,
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.black,
-                                  foregroundColor: Colors.white,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(22),
-                                  ),
-                                ),
-                                child: const Text(
-                                  'Continue',
-                                  style: TextStyle(
-                                    fontFamily: TFonts.nunito,
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
                               ),
                             ),
                           ],
