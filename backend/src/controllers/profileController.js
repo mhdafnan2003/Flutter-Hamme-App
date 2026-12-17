@@ -59,6 +59,13 @@ async function updateNotificationPrefs(req, res) {
   return res.status(200).json({ notifications });
 }
 
+// Settings → Pause my link. Returns the profile; linkPaused is also at the top
+// level for clients that read only that.
+async function setLinkPause(req, res) {
+  const user = await userService.setLinkPaused(req.auth.userId, req.body.paused);
+  return res.status(200).json({ user: user.toJSON(), linkPaused: user.linkPaused === true });
+}
+
 async function acceptTerms(req, res) {
   const version = req.body?.version ?? CURRENT_TERMS_VERSION;
   const user = await userService.acceptTerms(req.auth.userId, version);
@@ -107,6 +114,7 @@ module.exports = {
   registerDeviceToken,
   unregisterDeviceToken,
   acceptTerms,
+  setLinkPause,
   reportProfile,
   blockUser,
   listBlocked,

@@ -174,7 +174,7 @@ async function getPublicProfile(identifier) {  const rawValue = (identifier || '
     shareCode: { $in: [rawValue, normalizedValue] },
     isBanned: { $ne: true },
   })
-    .select('name username instagramId profileImageUrl shareCode');
+    .select('name username instagramId profileImageUrl shareCode linkPaused');
   if (user) {
     if (!user.profileImageUrl) {
       user.profileImageUrl = buildDefaultAvatarUrl(user.name);
@@ -287,6 +287,17 @@ async function updateNotificationPrefs(userId, updates) {
   return toNotificationPrefs(user.notificationPrefs);
 }
 
+/** Pauses or resumes the user's web poll link. Returns the updated user. */
+async function setLinkPaused(userId, paused) {
+  const user = await User.findByIdAndUpdate(
+    userId,
+    { $set: { linkPaused: paused === true } },
+    { new: true }
+  );
+  if (!user) throw new ApiError(404, 'User not found.');
+  return user;
+}
+
 /** Removes a push token, e.g. on logout, so a signed-out device stops receiving pushes. */
 async function unregisterDeviceToken(userId, token) {
   await User.updateOne(
@@ -323,4 +334,5 @@ module.exports = {
   unregisterDeviceToken,
   getNotificationPrefs,
   updateNotificationPrefs,
+  setLinkPaused,
 };

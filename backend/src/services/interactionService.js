@@ -3,7 +3,7 @@ const Match = require('../models/Match');
 const User = require('../models/User');
 const PendingInteraction = require('../models/PendingInteraction');
 const ApiError = require('../utils/ApiError');
-const { voteBlockedError } = require('../utils/safety');
+const { voteBlockedError, linkPausedError } = require('../utils/safety');
 const crypto = require('crypto');
 const appConfigService = require('./appConfigService');
 const blockService = require('./blockService');
@@ -280,6 +280,11 @@ async function createInteraction({ fromUserId, shareCode, type }) {
   if (!targetUser || targetUser.isBanned) {
     throw new ApiError(404, 'Target profile not found.');
   }
+  // A vote by share code comes through the poll link, so a paused link
+  // refuses it. Play votes (createInteractionByTargetId) are not affected.
+  if (targetUser.linkPaused === true) {
+    throw linkPausedError();
+  }
 
   if (targetUser.id.toString() === fromUserId.toString()) {
     throw new ApiError(400, 'You cannot interact with your own profile.');
@@ -434,6 +439,11 @@ async function createAnonymousResponse({
   if (!targetUser) {
     throw new ApiError(404, 'Target profile not found.');
   }
+  // "Pause my link": the web poll link takes no votes, also from a page that
+  // was opened before the pause.
+  if (targetUser.linkPaused === true) {
+    throw linkPausedError();
+  }
 
   // A logged-in voter is subject to account blocks in both directions.
   if (fromUserId) {
@@ -457,6 +467,11 @@ async function createAnonymousResponse({
       throw new ApiError(409, 'This interaction has already been sent.');
     }
   }
+
+  // The controller passes sender hints as a function so they are only built
+  // once the vote passed the checks above.
+  const resolvedSenderHints =
+    typeof senderHints === 'function' ? await senderHints() : senderHints;
 
   // The web client may generate the reveal token itself so its Reveal button
   // works before this request returns; otherwise generate one here. Knowing the
@@ -499,7 +514,7 @@ async function createAnonymousResponse({
         sessionId: sessionId || null,
       },
       // Only anonymous votes carry hints; a signed-in voter is already named.
-      ...(!fromUserId && senderHints ? { senderHints } : {}),
+      ...(!fromUserId && resolvedSenderHints ? { senderHints: resolvedSenderHints } : {}),
     }),
   ]);
 
@@ -995,6 +1010,10 @@ async function createPendingInteraction({
   const targetUser = resolvedTargetUser || (await User.findById(targetUserId));
   if (!targetUser || targetUser.isBanned) {
     throw new ApiError(404, 'Target profile not found.');
+  }
+  // Pending (web) votes are link votes: refused while the link is paused.
+  if (targetUser.linkPaused === true) {
+    throw linkPausedError();
   }
 
   const pending = await PendingInteraction.create({

@@ -83,6 +83,20 @@ router.patch(
   profileController.updateNotificationPrefs
 );
 
+// Settings → Pause my link. A paused web poll link takes no votes and shows an
+// expired page. `paused` must be a JSON boolean.
+router.patch(
+  '/me/link-pause',
+  authMiddleware,
+  [
+    body('paused')
+      .custom((value) => typeof value === 'boolean')
+      .withMessage('paused must be true or false.'),
+  ],
+  validateRequest,
+  profileController.setLinkPause
+);
+
 router.delete('/me/blocked-anonymous', authMiddleware, profileController.clearAnonymousBlocks);
 
 router.delete(

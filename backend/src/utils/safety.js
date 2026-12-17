@@ -63,7 +63,17 @@ function objectionableContentError(field, label) {
   );
 }
 
+// The owner paused their poll link ("Pause my link"). The web vote page shows
+// its expired screen when it gets this code.
+const LINK_PAUSED_CODE = 'LINK_PAUSED';
+
+function linkPausedError() {
+  return new ApiError(410, 'This link has expired.', { code: LINK_PAUSED_CODE });
+}
+
 module.exports = {
+  LINK_PAUSED_CODE,
+  linkPausedError,
   CURRENT_TERMS_VERSION,
   REPORT_REASONS,
   REPORT_REASON_LABELS,

@@ -24,6 +24,10 @@ const isCommunityGuidelinesRoute = currentPath === '/community-guidelines';
 const isDeleteAccountRoute = currentPath === '/delete-account';
 const voteBlockedMessage = "You can't vote for this profile.";
 const submitErrorMessage = 'Could not submit response. Please try again.';
+// The API's code for a link its owner paused ("Pause my link"); votes then get 410.
+const linkPausedCode = 'LINK_PAUSED';
+const isLinkPausedResponse = (data) =>
+  data?.linkPaused === true || data?.code === linkPausedCode;
 const rateLimitedMessage = 'Too many votes right now. Please try again in a minute.';
 // The API allows 10 votes per minute per IP, so a retry within that window
 // can only fail again.
@@ -244,6 +248,8 @@ function ShareFlowApp() {
   const votePauseTimer = useRef(null);
   const [interactionResult, setInteractionResult] = useState(null);
   const [pendingToken, setPendingToken] = useState(null);
+  // The owner paused their link ("Pause my link"): show the expired page.
+  const [linkPaused, setLinkPaused] = useState(false);
   const isExpired = secondsLeft === 0;
 
   useEffect(() => () => clearTimeout(votePauseTimer.current), []);
@@ -297,6 +303,12 @@ function ShareFlowApp() {
       try {
         const data = await profileRequest;
         if (cancelled) return;
+        if (isLinkPausedResponse(data)) {
+          setLinkPaused(true);
+          setProfileError('');
+          console.info('[Web] link paused', { shareCode });
+          return;
+        }
         setProfile(data.user ?? null);
         if (data.expiresAt) {
           const expires = new Date(data.expiresAt);
@@ -405,7 +417,11 @@ function ShareFlowApp() {
       setIsSent(false);
       setExpiresAt(null);
       setPendingToken(null);
-      if (error?.status === 403) {
+      if (error?.status === 410 || error?.code === linkPausedCode) {
+        // The owner paused the link after this page loaded.
+        setLinkPaused(true);
+        console.info('[Web] vote refused: link paused', { shareCode });
+      } else if (error?.status === 403) {
         // VOTE_BLOCKED: the recipient blocked this voter, or this browser or
         // account is banned. Retrying can't succeed, so stop here.
         setVoteBlocked(true);
@@ -452,6 +468,10 @@ function ShareFlowApp() {
         </section>
       </main>
     );
+  }
+
+  if (linkPaused) {
+    return <LinkExpiredScreen />;
   }
 
   if (profileError || !profile) {
@@ -1826,6 +1846,31 @@ function RevealScreen({
       </button>
 
     </div>
+  );
+}
+
+// Shown for a paused link: no profile and no vote buttons.
+function LinkExpiredScreen() {
+  return (
+    <main className="public-poll-screen min-h-[100dvh] overflow-x-hidden bg-[linear-gradient(180deg,#9e6efe_0%,#7737fd_100%)] text-white">
+      <section className="mx-auto flex min-h-[100dvh] w-full max-w-[360px] flex-col items-center px-4 pb-6 text-center">
+        <div className="flex flex-1 flex-col items-center justify-center gap-5">
+          <h1 className="m-0 leading-none">
+            <img src="/weblogohome.png" alt="Hamme" width={160} height={60} className="h-[60px] w-[160px] object-contain" />
+          </h1>
+          <div className="flex flex-col items-center gap-2">
+            <h2 className="text-[24px] font-black leading-tight">This link has expired</h2>
+            <p className="max-w-[260px] text-[15px] font-medium text-white/70">
+              It isn&apos;t taking reactions right now. Ask your friend for a new link.
+            </p>
+          </div>
+        </div>
+        <footer className="flex flex-col items-center">
+          <p className="poll-tagline text-[12px] font-extrabold leading-[15px]">play games &amp; meet people</p>
+          <SiteLinks className="mt-6" />
+        </footer>
+      </section>
+    </main>
   );
 }
 

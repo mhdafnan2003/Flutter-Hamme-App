@@ -194,6 +194,9 @@ const userSchema = new mongoose.Schema(
     // when the last reminder was sent.
     reminderUtcOffsetMinutes: { type: Number, default: null, min: -720, max: 840 },
     lastReminderAt: { type: Date, default: null },
+    // "Pause my link" (Settings). While true the web poll link /u/<shareCode>
+    // shows an expired page and takes no votes; in-app Play is not affected.
+    linkPaused: { type: Boolean, default: false },
   },
   {
     timestamps: true,
