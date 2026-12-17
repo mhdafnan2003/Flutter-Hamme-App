@@ -447,24 +447,20 @@ class _ProScreenState extends ConsumerState<ProScreen> {
                                             SizedBox(
                                               height: featureRowHeight,
                                               child: ProFeature(
-                                                icon: _UnlimitedPlayIcon(),
-                                                title: 'Unlimited Play',
+                                                icon: const _ProFeatureIcon(
+                                                  TImages.proEyes,
+                                                ),
+                                                title: 'Reveal any reaction',
                                                 subtitle:
-                                                    'No waiting, Play every profile,\nanytime.',
+                                                    'Get hints to help you reveal your\nviewers.',
                                               ),
                                             ),
                                             SizedBox(height: featureGap),
                                             SizedBox(
                                               height: featureRowHeight,
                                               child: ProFeature(
-                                                icon: Image(
-                                                  image: AssetImage(
-                                                    TImages.proRewind,
-                                                  ),
-                                                  width: 32,
-                                                  height: 32,
-                                                  filterQuality:
-                                                      FilterQuality.high,
+                                                icon: const _ProFeatureIcon(
+                                                  TImages.proRewind,
                                                 ),
                                                 title: 'Unlimited Rewinds',
                                                 subtitle:
@@ -475,18 +471,12 @@ class _ProScreenState extends ConsumerState<ProScreen> {
                                             SizedBox(
                                               height: featureRowHeight,
                                               child: ProFeature(
-                                                icon: Image(
-                                                  image: AssetImage(
-                                                    TImages.proHighVoltage,
-                                                  ),
-                                                  width: 32,
-                                                  height: 32,
-                                                  filterQuality:
-                                                      FilterQuality.high,
+                                                icon: const _ProFeatureIcon(
+                                                  TImages.proInfinity,
                                                 ),
-                                                title: 'Priority Profile',
+                                                title: 'Unlimited Play',
                                                 subtitle:
-                                                    'Appear first in queues of people you\nreacted to.',
+                                                    'No waiting. Play every profile,\nanytime.',
                                               ),
                                             ),
                                           ],
@@ -749,17 +739,19 @@ class _UnlockTitle extends StatelessWidget {
   }
 }
 
-class _UnlimitedPlayIcon extends StatelessWidget {
-  const _UnlimitedPlayIcon();
+/// A 32pt feature emoji, exported from the design at 4x.
+class _ProFeatureIcon extends StatelessWidget {
+  const _ProFeatureIcon(this.asset);
+
+  final String asset;
 
   @override
   Widget build(BuildContext context) {
     return Image.asset(
-      TImages.proInfinity,
+      asset,
       width: 32,
       height: 32,
       filterQuality: FilterQuality.high,
     );
   }
 }
-

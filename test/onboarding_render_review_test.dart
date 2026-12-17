@@ -95,7 +95,7 @@ void main() {
           TImages.proUnlocked,
           TImages.proInfinity,
           TImages.proRewind,
-          TImages.proHighVoltage,
+          TImages.proEyes,
         ]) {
           await precacheImage(AssetImage(path), context);
         }
@@ -136,7 +136,7 @@ void main() {
             closeTo(196, 1),
           );
           expect(
-            tester.getRect(find.text('Unlimited Play')).top,
+            tester.getRect(find.text('Reveal any reaction')).top,
             closeTo(328, 1),
           );
           expect(
@@ -144,7 +144,7 @@ void main() {
             closeTo(428, 1),
           );
           expect(
-            tester.getRect(find.text('Priority Profile')).top,
+            tester.getRect(find.text('Unlimited Play')).top,
             closeTo(526, 1),
           );
           expect(

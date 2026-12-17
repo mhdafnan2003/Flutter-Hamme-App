@@ -293,4 +293,5 @@ class TImages {
   static const String proInfinity = "assets/images/pro/infinity.png";
   static const String proRewind = "assets/images/pro/rewind.png";
   static const String proHighVoltage = "assets/images/pro/high_voltage.png";
+  static const String proEyes = "assets/images/pro/eyes.png";
 }
