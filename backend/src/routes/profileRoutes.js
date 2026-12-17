@@ -40,6 +40,8 @@ router.put(
   [
     body('token').trim().notEmpty(),
     body('platform').isIn(['ios', 'android']),
+    // Minutes ahead of UTC; used to send reminders at a sensible local time.
+    body('utcOffsetMinutes').optional().isInt({ min: -720, max: 840 }).toInt(),
   ],
   validateRequest,
   profileController.registerDeviceToken

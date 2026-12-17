@@ -35,8 +35,8 @@ async function getPublicProfile(req, res) {
 }
 
 async function registerDeviceToken(req, res) {
-  const { token, platform } = req.body;
-  await userService.registerDeviceToken(req.auth.userId, { token, platform });
+  const { token, platform, utcOffsetMinutes } = req.body;
+  await userService.registerDeviceToken(req.auth.userId, { token, platform, utcOffsetMinutes });
   return res.status(200).json({ message: 'Device token registered.' });
 }
 

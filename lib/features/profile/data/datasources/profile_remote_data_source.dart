@@ -129,13 +129,20 @@ class ProfileRemoteDataSource {
   }
 
   /// Registers (or refreshes) this device's push token for the signed-in user.
+  /// [utcOffsetMinutes] (the device's offset from UTC) lets the server send
+  /// "Reminders to post" at a sensible local time.
   Future<void> registerDeviceToken({
     required String token,
     required String platform,
+    int? utcOffsetMinutes,
   }) async {
     await _apiService.put(
       '/profiles/device-token',
-      body: {'token': token, 'platform': platform},
+      body: {
+        'token': token,
+        'platform': platform,
+        if (utcOffsetMinutes != null) 'utcOffsetMinutes': utcOffsetMinutes,
+      },
       authenticated: true,
     );
   }
