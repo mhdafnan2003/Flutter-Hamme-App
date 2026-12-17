@@ -28,6 +28,39 @@ const rateLimitedMessage = 'Too many votes right now. Please try again in a minu
 // The API allows 10 votes per minute per IP, so a retry within that window
 // can only fail again.
 const rateLimitPauseMs = 60 * 1000;
+// Shown under the vote buttons. Wording is pending the client's sign-off:
+// change it here only. {name} is the poll owner's name.
+const senderHintNotice =
+  'Your approximate location and device type may be shared with {name} as a hint.';
+
+// Chrome on Android hides the real phone model and Android version from its
+// user agent ("Android 10; K"). Ask for them once on load, through User-Agent
+// Client Hints, so the poll owner's Sender hints show real values. Browsers
+// without the API (Safari, Firefox) send nothing extra.
+const clientHintsPromise = (() => {
+  try {
+    const uaData = navigator.userAgentData;
+    if (!uaData?.getHighEntropyValues) return Promise.resolve(null);
+    return uaData
+      .getHighEntropyValues(['model', 'platformVersion'])
+      .then(({ model, platformVersion }) =>
+        model || platformVersion
+          ? { model: model || undefined, platformVersion: platformVersion || undefined }
+          : null,
+      )
+      .catch(() => null);
+  } catch {
+    return Promise.resolve(null);
+  }
+})();
+
+// Never hold a vote up for the hints: give them a moment, then go without.
+function readClientHints() {
+  return Promise.race([
+    clientHintsPromise,
+    new Promise((resolve) => setTimeout(() => resolve(null), 300)),
+  ]);
+}
 
 function hasAlreadyVoted(code) {
   if (!code) return false;
@@ -319,6 +352,7 @@ function ShareFlowApp() {
         generateSessionId();
       window.localStorage.setItem(sessionStorageKey, sessionId);
 
+      const clientHints = await readClientHints();
       const voteBody = JSON.stringify({
         shareCode,
         type,
@@ -326,6 +360,7 @@ function ShareFlowApp() {
         sessionId,
         pendingToken: token,
         source: 'web_local',
+        ...(clientHints ? { clientHints } : {}),
       });
       const sendVote = (headers) =>
         fetch(`${apiBaseUrl}/anonymous-response`, {
@@ -455,6 +490,7 @@ function ShareFlowApp() {
           <QuestionScreen
             onAnswer={handleAnswer}
             profileImage={profileImage}
+            profileName={profileName}
             submittingType={submittingType}
             submitError={submitError}
             voteBlocked={voteBlocked}
@@ -1574,7 +1610,7 @@ function CommunityGuidelinesPage() {
   );
 }
 
-function QuestionScreen({ onAnswer, profileImage, submittingType, submitError, voteBlocked, votingPaused }) {
+function QuestionScreen({ onAnswer, profileImage, profileName, submittingType, submitError, voteBlocked, votingPaused }) {
   const votingDisabled = !!submittingType || voteBlocked || votingPaused;
   return (
     <>
@@ -1631,6 +1667,9 @@ function QuestionScreen({ onAnswer, profileImage, submittingType, submitError, v
               {submitError}
             </p>
           ) : null}
+          <p className="mt-1 break-words text-[11px] font-semibold leading-[14px] text-white/80">
+            {senderHintNotice.replace('{name}', profileName)}
+          </p>
         </div>
 
       </div>
