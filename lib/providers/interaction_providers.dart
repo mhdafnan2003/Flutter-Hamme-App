@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/foundation.dart';
 
+import '../core/services/consumed_reveal_tokens.dart';
 import '../core/utils/app_exception.dart';
 import '../features/interactions/data/datasources/interaction_remote_data_source.dart';
 import '../features/interactions/data/repositories/interaction_repository_impl.dart';
@@ -262,42 +263,66 @@ final deferredInteractionFinalizerProvider = Provider<void>((ref) {
   _deferredFinalizeInFlight.add(token);
   debugPrint('[DeferredInteraction] Auto-finalizing token: $token');
   Future.microtask(() async {
+    // Take every controller now. Clearing the token below marks this provider
+    // for a rebuild, after which its ref can no longer be used.
+    final interactions = ref.read(interactionControllerProvider.notifier);
+    final link = _DeferredLinkControllers(ref);
     try {
-      await ref
-          .read(interactionControllerProvider.notifier)
-          .finalizeInteraction(token);
+      await interactions.finalizeInteraction(token);
       _deferredFinalizeProcessed.add(token);
-      ref.read(deferredInteractionTokenProvider.notifier).state = null;
+      // Remember it across launches so a replayed link or install referrer
+      // never finalizes it again, and drop the whole link once it is used.
+      await ConsumedRevealTokens.add(token);
+      link.clear();
     } catch (e) {
       debugPrint('[DeferredInteraction] Finalize failed: $e');
-      ref
-          .read(deferredInteractionErrorProvider.notifier)
-          .state = _friendlyDeferredError(e);
-      if (e is AppException &&
+      final isTerminal =
+          e is AppException &&
           e.statusCode != null &&
           e.statusCode! >= 400 &&
-          e.statusCode! < 500) {
+          e.statusCode! < 500;
+      if (isTerminal) {
         // Terminal failure — mark processed so it is never retried, and clear
         // all deferred deep-link state so no other path acts on this link.
         _deferredFinalizeProcessed.add(token);
-        ref.read(deferredInteractionTokenProvider.notifier).state = null;
-        ref.read(deferredShareCodeProvider.notifier).state = null;
-        ref.read(deferredInteractionTypeProvider.notifier).state = null;
+        await ConsumedRevealTokens.add(token);
+        link.clear();
 
-        // "Already used" means the install referrer replayed a stale token
-        // (e.g. same phone, data cleared, new account). No real user hits this
-        // in a legitimate flow — show nothing.
+        // "Already used" means a stale token was replayed (e.g. the install
+        // referrer after data was cleared). No real user hits this in a
+        // legitimate flow — show nothing. This must be decided before the
+        // error is published, or the snackbar still appears.
         final msg = e.message;
         if (msg.contains('already been used') ||
             msg.contains('already been sent')) {
           return;
         }
       }
+      link.error.state = _friendlyDeferredError(e);
     } finally {
       _deferredFinalizeInFlight.remove(token);
     }
   });
 });
+
+class _DeferredLinkControllers {
+  _DeferredLinkControllers(Ref ref)
+    : token = ref.read(deferredInteractionTokenProvider.notifier),
+      shareCode = ref.read(deferredShareCodeProvider.notifier),
+      type = ref.read(deferredInteractionTypeProvider.notifier),
+      error = ref.read(deferredInteractionErrorProvider.notifier);
+
+  final StateController<String?> token;
+  final StateController<String?> shareCode;
+  final StateController<InteractionType?> type;
+  final StateController<String?> error;
+
+  void clear() {
+    token.state = null;
+    shareCode.state = null;
+    type.state = null;
+  }
+}
 
 String _friendlyDeferredError(Object error) {
   final message = error is AppException ? error.message : error.toString();
