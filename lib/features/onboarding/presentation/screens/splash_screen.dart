@@ -4,6 +4,10 @@ import 'package:hamme_app/providers/auth_providers.dart';
 import 'package:hamme_app/utils/constants/colors.dart';
 import 'package:hamme_app/utils/constants/fonts.dart';
 
+/// Flat purple from the Figma splash frame. The native launch screens use the
+/// same colour (#8951F5).
+const Color splashBackgroundColor = Color(0xFF8951F5);
+
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
 
@@ -48,13 +52,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       body: Container(
         width: double.infinity,
         height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [TColors.hammePrimary, TColors.hammePrimaryDark],
-          ),
-        ),
+        color: splashBackgroundColor,
         child: Stack(
           children: [
             Center(
@@ -62,7 +60,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                 scale: _animation,
                 child: FadeTransition(
                   opacity: _animation,
-                  child: const _SplashWordmark(),
+                  child: const SplashWordmark(),
                 ),
               ),
             ),
@@ -100,7 +98,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                                 () => ref.invalidate(authControllerProvider),
                             style: FilledButton.styleFrom(
                               backgroundColor: TColors.white,
-                              foregroundColor: TColors.hammePrimaryDark,
+                              foregroundColor: splashBackgroundColor,
                             ),
                             child: const Text('Retry'),
                           ),
@@ -115,49 +113,34 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   }
 }
 
-class _SplashWordmark extends StatelessWidget {
-  const _SplashWordmark();
+/// The Hamme wordmark from the Figma splash frame "iPhone 16 - 99"
+/// (Design essesntials page): white Nunito ExtraBold 48 with a soft 25% black
+/// shadow, in a 176 x 65 box centred on the screen.
+///
+/// The native launch screens (iOS LaunchScreen.storyboard, Android
+/// launch_background / values-v31) show a PNG of this same widget on the same
+/// colour, so the hand-off to Flutter has no visible jump.
+class SplashWordmark extends StatelessWidget {
+  const SplashWordmark({super.key});
 
   @override
   Widget build(BuildContext context) {
-    const wordmark = 'Hamme';
-    const fontSize = 48.0;
-
-    return SizedBox(
-      key: const Key('splash-wordmark'),
+    return const SizedBox(
+      key: Key('splash-wordmark'),
       width: 176,
       height: 65,
       child: FittedBox(
         fit: BoxFit.scaleDown,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Text(
-              wordmark,
-              style: TextStyle(
-                fontFamily: TFonts.nunito,
-                fontSize: fontSize,
-                fontWeight: FontWeight.w800,
-                height: 65 / 48,
-                foreground:
-                    Paint()
-                      ..style = PaintingStyle.stroke
-                      ..strokeWidth = 12
-                      ..strokeJoin = StrokeJoin.miter
-                      ..color = Colors.black,
-              ),
-            ),
-            const Text(
-              wordmark,
-              style: TextStyle(
-                fontFamily: TFonts.nunito,
-                fontSize: fontSize,
-                fontWeight: FontWeight.w800,
-                height: 65 / 48,
-                color: Colors.white,
-              ),
-            ),
-          ],
+        child: Text(
+          'Hamme',
+          style: TextStyle(
+            fontFamily: TFonts.nunito,
+            fontSize: 48,
+            fontWeight: FontWeight.w800,
+            height: 65 / 48,
+            color: TColors.white,
+            shadows: [Shadow(color: Color(0x40000000), blurRadius: 4)],
+          ),
         ),
       ),
     );

@@ -36,8 +36,32 @@ void main() {
     final rect = tester.getRect(find.byKey(const Key('splash-wordmark')));
     expect(rect.size, const Size(176, 65));
     expect(rect.center, const Offset(196.5, 426));
-    expect(find.text('Hamme'), findsNWidgets(2));
+    expect(find.text('Hamme'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('draws the flat Figma purple behind the wordmark', (
+    tester,
+  ) async {
+    await pumpSplash(tester, const Size(393, 852));
+
+    final background = tester.widget<Container>(
+      find
+          .descendant(
+            of: find.byType(SplashScreen),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    expect(splashBackgroundColor, const Color(0xFF8951F5));
+    expect(background.color, splashBackgroundColor);
+    // A flat colour, not the old gradient decoration.
+    expect(background.decoration, isNull);
+
+    final text = tester.widget<Text>(find.text('Hamme'));
+    expect(text.style?.color, Colors.white);
+    expect(text.style?.fontWeight, FontWeight.w800);
+    expect(text.style?.fontSize, 48);
   });
 
   testWidgets('centers the wordmark on a narrow phone', (tester) async {

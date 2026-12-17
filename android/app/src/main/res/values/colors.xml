@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Splash purple from the Figma splash frame. Matches
+         splashBackgroundColor in splash_screen.dart and the iOS
+         LaunchScreen.storyboard so the hand-off to Flutter has no jump. -->
+    <color name="splash_background">#8951F5</color>
+</resources>
