@@ -7,8 +7,8 @@ const ApiError = require('../src/utils/ApiError');
 
 const SOURCE = fs.readFileSync(path.join(__dirname, '../src/services/senderHintsService.js'), 'utf8');
 
-function load({ interaction = null, user = null, env = {} } = {}) {
-  const calls = { interactionFilter: null };
+function load({ interaction = null, user = null, env = {}, geoRecords = null } = {}) {
+  const calls = { interactionFilter: null, lookups: [] };
   const query = (value) => {
     const q = { select: () => q, lean: () => q, then: (resolve, reject) => Promise.resolve(value).then(resolve, reject) };
     return q;
@@ -25,6 +25,15 @@ function load({ interaction = null, user = null, env = {} } = {}) {
       if (name === '../models/User') return { findById: () => query(user) };
       if (name === '../utils/ApiError') return ApiError;
       if (name === '../utils/proEntitlement') return require('../src/utils/proEntitlement');
+      if (name === './geoIpService') {
+        // Stands in for the IP databases: no files, no network.
+        return {
+          lookup: async (ip) => {
+            calls.lookups.push(ip);
+            return geoRecords || { city: null, asn: null };
+          },
+        };
+      }
       return require(name);
     },
   };
@@ -113,6 +122,72 @@ test('buildSenderHints stores no IP address', async () => {
   assert.equal(hints.location.city, 'Perambra');
   assert.equal(hints.carrier, null, 'no MaxMind database configured');
   assert.ok(!JSON.stringify(hints).includes('203.0.113.7'));
+});
+
+// Shape of a real DB-IP Lite City record (checked against dbip-city-lite-2026-12).
+const DBIP_CITY_RECORD = {
+  city: { names: { en: 'Mangaluru' } },
+  continent: { code: 'AS', names: { en: 'Asia' } },
+  country: { iso_code: 'IN', names: { en: 'India' } },
+  location: { latitude: 12.9141, longitude: 74.856 },
+  subdivisions: [{ names: { en: 'Karnataka' } }],
+};
+const DBIP_ASN_RECORD = { autonomous_system_number: 55836, autonomous_system_organization: 'Reliance Jio Infocomm Limited' };
+
+test('maps an IP database city record to the same location shape as the headers', () => {
+  const { service } = load();
+  assert.deepEqual({ ...service.locationFromCityRecord(DBIP_CITY_RECORD) }, {
+    city: 'Mangaluru',
+    regionCode: null, // DB-IP Lite has no subdivision ISO code
+    countryCode: 'IN',
+    countryName: 'India',
+    latitude: 12.9,
+    longitude: 74.85,
+  });
+  const withIso = service.locationFromCityRecord({
+    ...DBIP_CITY_RECORD,
+    subdivisions: [{ iso_code: 'KA', names: { en: 'Karnataka' } }],
+  });
+  assert.equal(withIso.regionCode, 'KA');
+  // Names are plain text, not URL-encoded: a "+" or "%" must survive.
+  assert.equal(service.locationFromCityRecord({ city: { names: { en: 'A+B 100%' } } }).city, 'A+B 100%');
+  const countryOnly = service.locationFromCityRecord({ country: { iso_code: 'br' }, location: { latitude: 'x' } });
+  assert.equal(countryOnly.countryCode, 'BR');
+  assert.equal(countryOnly.latitude, null);
+  assert.equal(countryOnly.longitude, null);
+  assert.equal(service.locationFromCityRecord(null), null);
+  assert.equal(service.locationFromCityRecord({}), null);
+});
+
+test('without trusted geo headers, location and carrier come from the IP databases', async () => {
+  const { service, calls } = load({ geoRecords: { city: DBIP_CITY_RECORD, asn: DBIP_ASN_RECORD } });
+  const req = {
+    ip: '49.36.0.1',
+    // Not on Vercel: a client-sent copy of these headers must be ignored.
+    headers: { 'x-vercel-ip-city': 'Spoofed', 'x-vercel-ip-country': 'US' },
+    get: (name) => (name === 'user-agent' ? IPHONE_UA : undefined),
+  };
+  const hints = await service.buildSenderHints(req, {});
+  assert.equal(hints.location.city, 'Mangaluru');
+  assert.equal(hints.location.countryName, 'India');
+  assert.equal(hints.carrier, 'Reliance Jio Infocomm Limited');
+  assert.deepEqual(calls.lookups, ['49.36.0.1']);
+  assert.ok(!JSON.stringify(hints).includes('49.36.0.1'));
+});
+
+test('trusted Vercel geo headers win over the IP database location', async () => {
+  const { service } = load({
+    env: { VERCEL: '1' },
+    geoRecords: { city: DBIP_CITY_RECORD, asn: DBIP_ASN_RECORD },
+  });
+  const req = {
+    ip: '49.36.0.1',
+    headers: { 'x-vercel-ip-city': 'Perambra', 'x-vercel-ip-country': 'IN' },
+    get: () => undefined,
+  };
+  const hints = await service.buildSenderHints(req, {});
+  assert.equal(hints.location.city, 'Perambra');
+  assert.equal(hints.carrier, 'Reliance Jio Infocomm Limited');
 });
 
 const MATCH_ID = 'anonymous:65f1c0ffee00000000000001';

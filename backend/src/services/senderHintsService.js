@@ -4,8 +4,9 @@
 // Rules (see the FTC's 2024 action against NGL over invented hints):
 // - Every value is derived from the voter's own request. Nothing is guessed or
 //   filled in: a value we can't read stays null and the app hides its row.
-// - The raw IP address is never stored. It is only used, in memory, for the
-//   optional ISP lookup.
+// - The raw IP address is never stored or logged. It is only used, in memory,
+//   for the IP database lookups (location when there are no trusted geo
+//   headers, and ISP). IP geolocation by DB-IP (see geoIpService.js).
 // - Location is city level, with coordinates rounded to about 0.05° (~5 km).
 
 const UAParser = require('ua-parser-js');
@@ -14,6 +15,7 @@ const Interaction = require('../models/Interaction');
 const User = require('../models/User');
 const ApiError = require('../utils/ApiError');
 const { hasProAccess } = require('../utils/proEntitlement');
+const geoIp = require('./geoIpService');
 
 const ANONYMOUS_MATCH_PREFIX = 'anonymous:';
 const COORDINATE_STEP = 0.05;
@@ -22,15 +24,18 @@ const MAX_TEXT = 60;
 const PRO_REQUIRED_CODE = 'PRO_REQUIRED';
 const NO_HINTS_CODE = 'NO_SENDER_HINTS';
 
-function cleanText(value, max = MAX_TEXT) {
+function cleanText(value, max = MAX_TEXT, { decode = true } = {}) {
   if (typeof value !== 'string') return null;
   // Header values arrive URL-encoded (Vercel geo headers); a bad escape means
-  // we can't trust the value, so drop it rather than show garbage.
+  // we can't trust the value, so drop it rather than show garbage. Database
+  // values are plain text and are not decoded.
   let text = value;
-  try {
-    text = decodeURIComponent(value.replace(/\+/g, ' '));
-  } catch {
-    return null;
+  if (decode) {
+    try {
+      text = decodeURIComponent(value.replace(/\+/g, ' '));
+    } catch {
+      return null;
+    }
   }
   text = text.replace(/[\u0000-\u001f\u007f]/g, '').trim();
   if (!text) return null;
@@ -61,23 +66,47 @@ function geoHeadersTrusted() {
   return Boolean(process.env.VERCEL) || process.env.SENDER_HINTS_TRUST_GEO_HEADERS === 'true';
 }
 
-function locationFromHeaders(headers) {
-  if (!geoHeadersTrusted()) return null;
-  const countryCode = cleanText(headers['x-vercel-ip-country'], 2)?.toUpperCase() || null;
-  const location = {
-    city: cleanText(headers['x-vercel-ip-city']),
-    regionCode: cleanText(headers['x-vercel-ip-country-region'], 10),
-    countryCode: countryCode && /^[A-Z]{2}$/.test(countryCode) ? countryCode : null,
-    countryName: null,
-    latitude: roundCoordinate(headers['x-vercel-ip-latitude'], 90),
-    longitude: roundCoordinate(headers['x-vercel-ip-longitude'], 180),
-  };
+function finishLocation(location) {
   location.countryName = countryName(location.countryCode);
   if (location.latitude === null || location.longitude === null) {
     location.latitude = null;
     location.longitude = null;
   }
   return Object.values(location).some((value) => value !== null) ? location : null;
+}
+
+function cleanCountryCode(value) {
+  const code = typeof value === 'string' ? value.toUpperCase() : null;
+  return code && /^[A-Z]{2}$/.test(code) ? code : null;
+}
+
+function locationFromHeaders(headers) {
+  if (!geoHeadersTrusted()) return null;
+  return finishLocation({
+    city: cleanText(headers['x-vercel-ip-city']),
+    regionCode: cleanText(headers['x-vercel-ip-country-region'], 10),
+    countryCode: cleanCountryCode(cleanText(headers['x-vercel-ip-country'], 2)),
+    countryName: null,
+    latitude: roundCoordinate(headers['x-vercel-ip-latitude'], 90),
+    longitude: roundCoordinate(headers['x-vercel-ip-longitude'], 180),
+  });
+}
+
+// Maps a DB-IP / MaxMind City record to the same shape as the headers. DB-IP
+// Lite has no subdivision ISO code, so regionCode is usually null (the app
+// shows only city and country).
+function locationFromCityRecord(record) {
+  if (!record || typeof record !== 'object') return null;
+  const plain = (value, max) => cleanText(typeof value === 'string' ? value : '', max, { decode: false });
+  const subdivision = Array.isArray(record.subdivisions) ? record.subdivisions[0] : null;
+  return finishLocation({
+    city: plain(record.city?.names?.en),
+    regionCode: plain(subdivision?.iso_code, 10),
+    countryCode: cleanCountryCode(record.country?.iso_code),
+    countryName: null,
+    latitude: roundCoordinate(record.location?.latitude, 90),
+    longitude: roundCoordinate(record.location?.longitude, 180),
+  });
 }
 
 const SAFE_MODEL = /^[\w .,()+\-/]{1,40}$/;
@@ -147,35 +176,19 @@ function deviceFromUserAgent(userAgent, clientHints = {}) {
   return device;
 }
 
-let asnReaderPromise = null;
-
-// Optional. Set MAXMIND_ASN_DB_PATH to a GeoLite2-ASN.mmdb file to fill in the
-// voter's network operator (e.g. "Vodafone Idea"). Without it the field stays
-// empty and the app hides the Carrier/ISP row.
-function getAsnReader() {
-  const dbPath = process.env.MAXMIND_ASN_DB_PATH;
-  if (!dbPath) return null;
-  if (!asnReaderPromise) {
-    asnReaderPromise = require('maxmind')
-      .open(dbPath)
-      .catch((error) => {
-        console.error('[SenderHints] Could not open the MaxMind ASN database:', error.message);
-        return null;
-      });
-  }
-  return asnReaderPromise;
-}
-
-async function lookupCarrier(ip) {
-  const readerPromise = getAsnReader();
-  if (!readerPromise || !ip) return null;
-  try {
-    const reader = await readerPromise;
-    const record = reader?.get(ip.replace(/^::ffff:/, ''));
-    return cleanText(record?.autonomous_system_organization || '', 60);
-  } catch {
-    return null;
-  }
+// Trusted Vercel geo headers win; otherwise the IP databases are used (see
+// geoIpService.js: DB-IP Lite, or local files from GEOIP_CITY_DB_PATH /
+// GEOIP_ASN_DB_PATH / MAXMIND_ASN_DB_PATH). Without a database the value stays
+// empty and the app hides its row.
+async function locationAndCarrier(req) {
+  const fromHeaders = locationFromHeaders(req.headers || {});
+  // `req.ip` honours app.set('trust proxy'); it is used only for this lookup
+  // and dropped right after.
+  const records = await geoIp.lookup(req.ip);
+  return {
+    location: fromHeaders || locationFromCityRecord(records.city),
+    carrier: cleanText(records.asn?.autonomous_system_organization || '', 60, { decode: false }),
+  };
 }
 
 /**
@@ -184,13 +197,12 @@ async function lookupCarrier(ip) {
  */
 async function buildSenderHints(req, clientHints = {}) {
   try {
+    const { location, carrier } = await locationAndCarrier(req);
     const hints = {
       version: 1,
       device: deviceFromUserAgent(req.get('user-agent'), clientHints || {}),
-      location: locationFromHeaders(req.headers || {}),
-      // `req.ip` honours app.set('trust proxy'); it is used only for this
-      // lookup and dropped right after.
-      carrier: await lookupCarrier(req.ip),
+      location,
+      carrier,
       sentFrom: 'web',
       capturedAt: new Date(),
     };
@@ -277,6 +289,7 @@ module.exports = {
   getSenderHintsForMatch,
   deviceFromUserAgent,
   locationFromHeaders,
+  locationFromCityRecord,
   roundCoordinate,
   PRO_REQUIRED_CODE,
   NO_HINTS_CODE,
