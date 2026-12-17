@@ -1,11 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Launch splash before Android 12: flat purple with the Hamme wordmark in
-     the centre, the same as the Flutter SplashScreen. -->
+<!-- Launch splash before Android 12: flat purple only, matching the Android
+     12+ system splash. The Flutter SplashScreen draws the Hamme wordmark on
+     the same purple. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/splash_background" />
-    <item>
-        <bitmap
-            android:gravity="center"
-            android:src="@drawable/launch_logo" />
-    </item>
 </layer-list>
