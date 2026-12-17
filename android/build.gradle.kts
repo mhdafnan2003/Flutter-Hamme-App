@@ -25,7 +25,9 @@ subprojects {
             val android = project.extensions.getByName("android") as com.android.build.gradle.BaseExtension
             
             // Standardize on JVM 11/17 for all modules now that social_share is gone
-            val target = if (project.name == "flutter_secure_storage") "17" else "11"
+            // These plugins use Java 14+ syntax (switch expressions) and need 17.
+            val java17Plugins = setOf("flutter_secure_storage", "google_maps_flutter_android")
+            val target = if (project.name in java17Plugins) "17" else "11"
             
             try {
                 android.compileSdkVersion("android-36")
