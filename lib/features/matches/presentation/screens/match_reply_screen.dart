@@ -6,6 +6,7 @@ import 'package:hamme_app/features/play/presentation/widgets/match_success_overl
 import 'package:hamme_app/features/safety/domain/models/safety_target.dart';
 import 'package:hamme_app/features/safety/presentation/widgets/safety_actions.dart';
 import 'package:hamme_app/features/safety/presentation/widgets/safety_menu_button.dart';
+import 'package:hamme_app/features/sender_hints/presentation/widgets/see_hints_button.dart';
 import 'package:hamme_app/models/match_record.dart';
 import 'package:hamme_app/utils/constants/fonts.dart';
 import 'package:hamme_app/utils/popups/app_snack_bar.dart';
@@ -105,22 +106,31 @@ class _MatchReplyScreenState extends State<MatchReplyScreen> {
     return showSafetyActions(
       context,
       SafetyTarget.match(match),
-      onRemoved: () {
-        // The match is gone, so leave its detail screen.
-        if (!context.mounted) return;
-        if (widget.onDismiss != null) {
-          _dismiss();
-          return;
-        }
-        final route = ModalRoute.of(context);
-        if (route == null) return;
-        if (route.isCurrent) {
-          Navigator.of(context).pop();
-        } else if (route.isActive) {
-          Navigator.of(context).removeRoute(route);
-        }
-      },
+      onRemoved: () => _leaveRemovedMatch(context),
     );
+  }
+
+  // The match is gone (reported or blocked), so leave its detail screen.
+  void _leaveRemovedMatch(BuildContext context) {
+    if (!context.mounted) return;
+    if (widget.onDismiss != null) {
+      _dismiss();
+      return;
+    }
+    final route = ModalRoute.of(context);
+    if (route == null) return;
+    if (route.isCurrent) {
+      Navigator.of(context).pop();
+    } else if (route.isActive) {
+      Navigator.of(context).removeRoute(route);
+    }
+  }
+
+  // Anonymous matches come from anonymous web votes: the only ones with
+  // Sender hints. Non-Pro users get the Pro page instead.
+  Future<void> _openSenderHints(BuildContext context) async {
+    final removed = await openSenderHints(context, match);
+    if (removed && context.mounted) _leaveRemovedMatch(context);
   }
 
   @override
@@ -364,9 +374,20 @@ class _MatchReplyScreenState extends State<MatchReplyScreen> {
                               ),
                             ),
                           ],
+                          if (_isAnonymous) ...[
+                            const SizedBox(height: 48),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
+                              child: SeeHintsButton(
+                                onPressed: () => _openSenderHints(context),
+                              ),
+                            ),
+                          ],
                           if (_isAnonymous &&
                               widget.continueWhenUnavailable) ...[
-                            const SizedBox(height: 48),
+                            const SizedBox(height: 12),
                             SizedBox(
                               width: 305,
                               height: 62,
@@ -390,7 +411,7 @@ class _MatchReplyScreenState extends State<MatchReplyScreen> {
                               ),
                             ),
                           ],
-                          SizedBox(height: _isAnonymous ? 98 : 30),
+                          const SizedBox(height: 30),
                         ],
                       ),
                     ),

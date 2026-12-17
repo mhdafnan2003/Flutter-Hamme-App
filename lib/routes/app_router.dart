@@ -19,6 +19,8 @@ import '../features/onboarding/presentation/screens/social_media_screen.dart';
 import '../features/onboarding/presentation/screens/splash_screen.dart';
 import '../features/profile/presentation/screens/profile_screen.dart';
 import '../features/safety/presentation/screens/blocked_users_screen.dart';
+import '../features/sender_hints/presentation/screens/sender_hints_screen.dart';
+import '../models/match_record.dart';
 import '../features/settings/presentation/screens/community_guidelines_screen.dart';
 import '../features/settings/presentation/screens/notifications_settings_screen.dart';
 import '../features/settings/presentation/screens/pause_link_screen.dart';
@@ -173,6 +175,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const AccountSuspendedScreen(),
       ),
       GoRoute(path: '/matches', builder: (_, _) => const MatchesScreen()),
+      GoRoute(
+        path: RoutePaths.senderHints,
+        // Opened with the match as `extra`; without it (e.g. a restored
+        // route) there is nothing to show, so go back to the matches list.
+        redirect: (_, state) => state.extra is MatchRecord ? null : '/matches',
+        builder:
+            (_, state) => SenderHintsScreen(match: state.extra! as MatchRecord),
+      ),
       StatefulShellRoute.indexedStack(
         builder:
             (context, state, navigationShell) =>

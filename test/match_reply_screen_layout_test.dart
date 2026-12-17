@@ -204,7 +204,7 @@ void main() {
     );
     expect(icon.image, const AssetImage('assets/icons/snap-fill.png'));
   });
-  testWidgets('anonymous Reply matches its distinct Figma card position', (
+  testWidgets('anonymous match offers See hints instead of Reply', (
     tester,
   ) async {
     await pumpReply(
@@ -212,8 +212,21 @@ void main() {
       const Size(393, 852),
       match: testAnonymousMatch('a1'),
     );
-    expect(tester.getRect(find.byType(MatchAvatarPair)).top, closeTo(248, 0.1));
+    // Same column as a named match: the hints button takes Reply's place.
+    final card = tester.getRect(find.byKey(const Key('match-reply-card')));
+    final hints = tester.getRect(find.byKey(const Key('see-hints-button')));
     expect(find.text('Reply'), findsNothing);
+    expect(find.text('See hints'), findsOneWidget);
+    expect(hints.left, closeTo(32, 0.1));
+    expect(hints.width, closeTo(329, 0.1));
+    expect(hints.height, closeTo(62, 0.1));
+    expect(hints.top - card.bottom, closeTo(56, 0.1));
+    expect(hints.bottom, lessThanOrEqualTo(852 - 34));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('named matches never show See hints', (tester) async {
+    await pumpReply(tester, const Size(393, 852));
+    expect(find.byKey(const Key('see-hints-button')), findsNothing);
   });
 }

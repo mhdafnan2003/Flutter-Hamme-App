@@ -70,6 +70,12 @@
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"
             android:resource="@mipmap/ic_launcher" />
+        <!-- Google Maps key for the Sender hints map, from the
+             GOOGLE_MAPS_ANDROID_API_KEY dart-define (see app/build.gradle.kts).
+             Empty when not set: the app then never opens a map. -->
+        <meta-data
+            android:name="com.google.android.geo.API_KEY"
+            android:value="${googleMapsApiKey}" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

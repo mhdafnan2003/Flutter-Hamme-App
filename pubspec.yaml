@@ -84,6 +84,9 @@ dependencies:
   firebase_core: ^4.14.0
   firebase_messaging: ^16.7.0
   flutter_local_notifications: ^18.0.0
+  # Sender hints map: Apple Maps on iOS (no key), Google Maps on Android.
+  apple_maps_flutter: ^1.4.0
+  google_maps_flutter: ^2.20.1
 
   #--------------- ./ PACKAGES END ------------------#
 
@@ -126,6 +129,7 @@ flutter:
     - assets/icons/
     - assets/icons/icon_filled/
     - assets/icons/icon_line/
+    - assets/icons/sender_hints/
     # - assets/icons/instagram-ic.png
     # - assets/icons/snap-ic.png
     # - assets/icons/Outbox Tray.png

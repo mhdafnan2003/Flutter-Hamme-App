@@ -1,0 +1,93 @@
+import 'package:apple_maps_flutter/apple_maps_flutter.dart' as apple;
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart' as google;
+
+import '../../../../core/config/maps_config.dart';
+import '../../domain/sender_hints.dart';
+
+const Color _circleStroke = Color(0xFFEC43E8);
+const Color _circleFill = Color(0x40EC43E8);
+
+/// Shows the approximate area a vote came from as a soft circle on a map:
+/// Apple Maps on iOS (no key needed), Google Maps on Android when its key is
+/// configured. Never a pin: the circle is wider than the backend's 0.05°
+/// rounding, so it can't point at a street or building.
+///
+/// Returns false from [canShow] when no map can be drawn (no coordinates, an
+/// unsupported platform, or Android without a key); callers then show the
+/// location card alone.
+class SenderHintsMap extends StatelessWidget {
+  const SenderHintsMap({super.key, required this.location});
+
+  final SenderLocationHints location;
+
+  /// A zoom at which a ~4 km circle fills a fair part of a 353 × 160 map.
+  static const double _zoom = 10;
+
+  static bool canShow(SenderLocationHints? location) {
+    if (location == null || !location.hasCoordinates) return false;
+    if (kIsWeb) return false;
+    return switch (defaultTargetPlatform) {
+      TargetPlatform.iOS => true,
+      TargetPlatform.android => kGoogleMapsAndroidKeyConfigured,
+      _ => false,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final latitude = location.latitude!;
+    final longitude = location.longitude!;
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      final center = apple.LatLng(latitude, longitude);
+      return apple.AppleMap(
+        initialCameraPosition: apple.CameraPosition(
+          target: center,
+          zoom: _zoom,
+        ),
+        compassEnabled: false,
+        rotateGesturesEnabled: false,
+        scrollGesturesEnabled: false,
+        zoomGesturesEnabled: false,
+        pitchGesturesEnabled: false,
+        myLocationEnabled: false,
+        circles: {
+          apple.Circle(
+            circleId: apple.CircleId('sender-area'),
+            center: center,
+            radius: location.radiusMeters,
+            fillColor: _circleFill,
+            strokeColor: _circleStroke,
+            strokeWidth: 2,
+          ),
+        },
+      );
+    }
+
+    final center = google.LatLng(latitude, longitude);
+    return google.GoogleMap(
+      initialCameraPosition: google.CameraPosition(target: center, zoom: _zoom),
+      compassEnabled: false,
+      mapToolbarEnabled: false,
+      myLocationEnabled: false,
+      myLocationButtonEnabled: false,
+      zoomControlsEnabled: false,
+      rotateGesturesEnabled: false,
+      scrollGesturesEnabled: false,
+      zoomGesturesEnabled: false,
+      tiltGesturesEnabled: false,
+      liteModeEnabled: true,
+      circles: {
+        google.Circle(
+          circleId: const google.CircleId('sender-area'),
+          center: center,
+          radius: location.radiusMeters,
+          fillColor: _circleFill,
+          strokeColor: _circleStroke,
+          strokeWidth: 2,
+        ),
+      },
+    );
+  }
+}

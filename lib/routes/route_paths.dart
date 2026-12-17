@@ -29,4 +29,8 @@ abstract final class RoutePaths {
 
   /// People and anonymous voters the user blocked, with unblock.
   static const String blockedUsers = '/settings/blocked-users';
+
+  /// Pro "Sender hints" for an anonymous web-vote match, opened with the
+  /// MatchRecord as `extra`.
+  static const String senderHints = '/matches/sender-hints';
 }
