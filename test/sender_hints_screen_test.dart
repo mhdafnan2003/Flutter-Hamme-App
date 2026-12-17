@@ -38,7 +38,7 @@ void main() {
           path: '/start',
           builder:
               (context, _) => Scaffold(
-                body: SeeHintsButton(
+                body: RevealButton(
                   onPressed: () => openSenderHints(context, match),
                 ),
               ),
@@ -67,7 +67,7 @@ void main() {
   }
 
   Future<void> openHints(WidgetTester tester) async {
-    await tester.tap(find.byKey(const Key('see-hints-button')));
+    await tester.tap(find.byKey(const Key('reveal-button')));
     await tester.pumpAndSettle();
   }
 

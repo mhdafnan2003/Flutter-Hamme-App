@@ -6,7 +6,6 @@ import '../../../../models/match_record.dart';
 import '../../../../providers/billing_providers.dart';
 import '../../../../routes/route_paths.dart';
 import '../../../../utils/constants/fonts.dart';
-import 'sender_hints_pro_badge.dart';
 
 /// Opens Sender hints for an anonymous web-vote [match]: the Pro page for a
 /// non-Pro user, the hints screen otherwise. The backend checks Pro again.
@@ -29,54 +28,65 @@ Future<bool> openSenderHints(BuildContext context, MatchRecord match) async {
   return removed == true;
 }
 
-/// "See hints" (with a PRO badge), shown on every match that came from an
-/// anonymous web vote, Pro or not.
-class SeeHintsButton extends StatelessWidget {
-  const SeeHintsButton({super.key, required this.onPressed});
+/// White "👀 Reveal" pill (design node l4nUs), shown on every match that came
+/// from an anonymous web vote, Pro or not. Pair it with [openSenderHints].
+class RevealButton extends StatelessWidget {
+  const RevealButton({super.key, required this.onPressed});
 
   final VoidCallback onPressed;
 
+  static const _shape = StadiumBorder();
+
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      key: const Key('see-hints-button'),
-      width: double.infinity,
-      height: 62,
-      child: ElevatedButton(
-        onPressed: onPressed,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.black,
-          foregroundColor: Colors.white,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(22),
-          ),
-          elevation: 0,
+    return Semantics(
+      button: true,
+      label: 'Reveal',
+      excludeSemantics: true,
+      child: Container(
+        key: const Key('reveal-button'),
+        width: double.infinity,
+        height: 62,
+        decoration: const ShapeDecoration(
+          color: Colors.white,
+          shape: _shape,
+          shadows: [BoxShadow(color: Color(0x40000000), blurRadius: 3.5)],
         ),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Image.asset(
-                'assets/images/pro/eyes.png',
-                width: 24,
-                height: 24,
-                filterQuality: FilterQuality.high,
-              ),
-              const SizedBox(width: 8),
-              const Text(
-                'See hints',
-                style: TextStyle(
-                  fontFamily: TFonts.nunito,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.white,
+        child: Material(
+          color: Colors.transparent,
+          shape: _shape,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onPressed,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Image.asset(
+                        'assets/images/pro/eyes.png',
+                        width: 32,
+                        height: 32,
+                        filterQuality: FilterQuality.high,
+                      ),
+                      const SizedBox(width: 4),
+                      const Text(
+                        'Reveal',
+                        style: TextStyle(
+                          fontFamily: TFonts.nunito,
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.black,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(width: 10),
-              const SenderHintsProBadge(shadow: false),
-            ],
+            ),
           ),
         ),
       ),

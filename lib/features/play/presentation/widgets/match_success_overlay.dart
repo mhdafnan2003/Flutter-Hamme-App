@@ -6,8 +6,10 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:hamme_app/core/widgets/animated_spoiler.dart';
 import 'package:hamme_app/core/widgets/app_close_circle_button.dart';
+import 'package:hamme_app/features/sender_hints/presentation/widgets/see_hints_button.dart';
 import 'package:hamme_app/models/interaction_type.dart';
 import 'package:hamme_app/models/interaction_result.dart';
+import 'package:hamme_app/models/match_record.dart';
 import 'package:hamme_app/utils/constants/fonts.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -180,6 +182,13 @@ class _MatchSuccessOverlayState extends State<MatchSuccessOverlay> {
     }
   }
 
+  // Anonymous web-vote matches are the only ones with Sender hints; non-Pro
+  // users get the Pro page. Leave if the voter was reported or blocked there.
+  Future<void> _openSenderHints(MatchRecord match) async {
+    final removed = await openSenderHints(context, match);
+    if (removed && mounted) widget.onDismiss();
+  }
+
   @override
   Widget build(BuildContext context) {
     final interaction = widget.result.interaction;
@@ -313,79 +322,91 @@ class _MatchSuccessOverlayState extends State<MatchSuccessOverlay> {
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 55),
-                            if (!isAnonymous) ...[
+                            // Design l4nUs: an anonymous match offers only
+                            // Reveal (Sender hints), 40pt below the card.
+                            if (isAnonymous && match != null) ...[
+                              const SizedBox(height: 40),
+                              RevealButton(
+                                onPressed: () => _openSenderHints(match),
+                              ),
+                            ] else ...[
+                              const SizedBox(height: 55),
+                              if (!isAnonymous) ...[
+                                Center(
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      maxWidth: 300,
+                                    ),
+                                    child: _ActionButton(
+                                      height: 52,
+                                      onPressed:
+                                          _isSharing ? null : _shareMatch,
+                                      backgroundColor: const Color(0xFFF1F5F9),
+                                      foregroundColor: const Color(0xFF334155),
+                                      child:
+                                          _isSharing
+                                              ? const SizedBox(
+                                                width: 22,
+                                                height: 22,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                      strokeWidth: 2.5,
+                                                      color: Color(0xFF30415A),
+                                                    ),
+                                              )
+                                              : const FittedBox(
+                                                fit: BoxFit.scaleDown,
+                                                child: Row(
+                                                  mainAxisAlignment:
+                                                      MainAxisAlignment.center,
+                                                  children: [
+                                                    Icon(
+                                                      Icons.ios_share,
+                                                      size: 24,
+                                                    ),
+                                                    SizedBox(width: 2),
+                                                    Text(
+                                                      'Share this match with friends',
+                                                      style: TextStyle(
+                                                        fontFamily:
+                                                            TFonts.nunito,
+                                                        fontSize: 16,
+                                                        fontWeight:
+                                                            FontWeight.w800,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 16),
+                              ],
                               Center(
                                 child: ConstrainedBox(
                                   constraints: const BoxConstraints(
                                     maxWidth: 300,
                                   ),
                                   child: _ActionButton(
-                                    height: 52,
-                                    onPressed: _isSharing ? null : _shareMatch,
-                                    backgroundColor: const Color(0xFFF1F5F9),
-                                    foregroundColor: const Color(0xFF334155),
-                                    child:
-                                        _isSharing
-                                            ? const SizedBox(
-                                              width: 22,
-                                              height: 22,
-                                              child: CircularProgressIndicator(
-                                                strokeWidth: 2.5,
-                                                color: Color(0xFF30415A),
-                                              ),
-                                            )
-                                            : const FittedBox(
-                                              fit: BoxFit.scaleDown,
-                                              child: Row(
-                                                mainAxisAlignment:
-                                                    MainAxisAlignment.center,
-                                                children: [
-                                                  Icon(
-                                                    Icons.ios_share,
-                                                    size: 24,
-                                                  ),
-                                                  SizedBox(width: 2),
-                                                  Text(
-                                                    'Share this match with friends',
-                                                    style: TextStyle(
-                                                      fontFamily: TFonts.nunito,
-                                                      fontSize: 16,
-                                                      fontWeight:
-                                                          FontWeight.w800,
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                            ],
-                            Center(
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: 300,
-                                ),
-                                child: _ActionButton(
-                                  onPressed: widget.onDismiss,
-                                  backgroundColor: Colors.black,
-                                  foregroundColor: Colors.white,
-                                  child: const FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Text(
-                                      'Try Another Profile',
-                                      style: TextStyle(
-                                        fontFamily: TFonts.nunito,
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.w800,
+                                    onPressed: widget.onDismiss,
+                                    backgroundColor: Colors.black,
+                                    foregroundColor: Colors.white,
+                                    child: const FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        'Try Another Profile',
+                                        style: TextStyle(
+                                          fontFamily: TFonts.nunito,
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w800,
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
                               ),
-                            ),
+                            ],
                           ],
                         ),
                       ),
@@ -664,7 +685,7 @@ class MatchAvatar extends StatelessWidget {
         ),
         child:
             plainCircle
-                ? const SizedBox.expand()
+                ? const ClipOval(child: _BlurredSilhouette())
                 : ClipOval(
                   child:
                       imageUrl != null && imageUrl!.isNotEmpty
@@ -675,6 +696,59 @@ class MatchAvatar extends StatelessWidget {
                           )
                           : _fallback(),
                 ),
+      ),
+    );
+  }
+}
+
+/// Stand-in for an anonymous voter's photo (design node l4nUs): a blurred grey
+/// silhouette. Never built from the real photo, so nothing can leak through.
+class _BlurredSilhouette extends StatelessWidget {
+  const _BlurredSilhouette();
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      key: const Key('anonymous-avatar-blur'),
+      color: Colors.white,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final side = constraints.biggest.shortestSide;
+          return ImageFiltered(
+            imageFilter: ui.ImageFilter.blur(
+              sigmaX: side * 0.06,
+              sigmaY: side * 0.06,
+              tileMode: TileMode.decal,
+            ),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Positioned(
+                  top: side * 0.18,
+                  child: Container(
+                    width: side * 0.36,
+                    height: side * 0.4,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFB9B4B4),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: side * 0.62,
+                  child: Container(
+                    width: side * 0.78,
+                    height: side * 0.6,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFCFCBCB),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }

@@ -375,12 +375,13 @@ class _MatchReplyScreenState extends State<MatchReplyScreen> {
                             ),
                           ],
                           if (_isAnonymous) ...[
-                            const SizedBox(height: 48),
+                            // Design l4nUs: 40pt below the card's outer rim.
+                            const SizedBox(height: 40),
                             Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 16,
                               ),
-                              child: SeeHintsButton(
+                              child: RevealButton(
                                 onPressed: () => _openSenderHints(context),
                               ),
                             ),
