@@ -19,10 +19,9 @@ import '../features/onboarding/presentation/screens/social_media_screen.dart';
 import '../features/onboarding/presentation/screens/splash_screen.dart';
 import '../features/profile/presentation/screens/profile_screen.dart';
 import '../features/safety/presentation/screens/blocked_users_screen.dart';
-import '../features/settings/presentation/screens/appearance_settings_screen.dart';
 import '../features/settings/presentation/screens/community_guidelines_screen.dart';
 import '../features/settings/presentation/screens/notifications_settings_screen.dart';
-import '../features/settings/presentation/screens/settings_screen.dart';
+import '../features/settings/presentation/screens/pause_link_screen.dart';
 import '../features/shared/presentation/screens/main_shell.dart';
 import '../providers/auth_providers.dart';
 import '../providers/onboarding_providers.dart';
@@ -140,15 +139,22 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/pro',
         builder: (_, _) => const ProScreen(isOnboarding: false),
       ),
-      GoRoute(path: '/profile', builder: (_, _) => const ProfileScreen()),
-      GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
       GoRoute(
-        path: '/settings/notifications',
+        path: RoutePaths.profile,
+        builder: (_, _) => const ProfileScreen(),
+      ),
+      // Settings now live on the Profile page.
+      GoRoute(
+        path: RoutePaths.settings,
+        redirect: (_, _) => RoutePaths.profile,
+      ),
+      GoRoute(
+        path: RoutePaths.notifications,
         builder: (_, _) => const NotificationsSettingsScreen(),
       ),
       GoRoute(
-        path: '/settings/appearance',
-        builder: (_, _) => const AppearanceSettingsScreen(),
+        path: RoutePaths.pauseLink,
+        builder: (_, _) => const PauseLinkScreen(),
       ),
       GoRoute(
         path: RoutePaths.communityGuidelines,

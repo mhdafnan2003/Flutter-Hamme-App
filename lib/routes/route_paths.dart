@@ -12,6 +12,18 @@ abstract final class RoutePaths {
   /// Shown after the backend reports the account as banned.
   static const String accountSuspended = '/account-suspended';
 
+  /// The Profile page, which also holds every setting.
+  static const String profile = '/profile';
+
+  /// Former Settings page; now opens [profile]. Its child routes remain.
+  static const String settings = '/settings';
+
+  /// Notification switches.
+  static const String notifications = '/settings/notifications';
+
+  /// Pause or resume the user's poll link.
+  static const String pauseLink = '/settings/pause-link';
+
   /// In-app Community Guidelines. Readable at any time, signed in or not.
   static const String communityGuidelines = '/settings/community-guidelines';
 

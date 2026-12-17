@@ -5,15 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:hamme_app/providers/api_providers.dart';
 import 'package:hamme_app/providers/onboarding_providers.dart';
-import 'package:hamme_app/features/profile/data/datasources/upload_remote_data_source.dart';
+import 'package:hamme_app/features/profile/presentation/utils/change_profile_photo.dart';
 import 'package:hamme_app/utils/constants/colors.dart';
 import 'package:hamme_app/utils/constants/fonts.dart';
 import 'package:hamme_app/utils/constants/text_strings.dart';
 import 'package:hamme_app/utils/constants/image_strings.dart';
-import 'package:hamme_app/utils/popups/app_snack_bar.dart';
 
 class HomeProfileCard extends ConsumerStatefulWidget {
   const HomeProfileCard({super.key});
@@ -23,85 +20,7 @@ class HomeProfileCard extends ConsumerStatefulWidget {
 }
 
 class _HomeProfileCardState extends ConsumerState<HomeProfileCard> {
-  static const int _maxImageBytes = 10 * 1024 * 1024;
-  static const Set<String> _allowedExtensions = {'jpeg', 'jpg', 'png', 'webp'};
   Uint8List? _lastLocalAvatarBytes;
-
-  final ImagePicker _imagePicker = ImagePicker();
-  bool _isUploading = false;
-
-  // ignore: unused_element
-  Future<void> _changeProfileImage() async {
-    if (_isUploading) return;
-
-    final XFile? pickedFile = await _imagePicker.pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 80,
-      maxWidth: 1024,
-      maxHeight: 1024,
-      requestFullMetadata: false,
-    );
-
-    if (pickedFile == null) return;
-
-    final fileName = pickedFile.name;
-    final extension =
-        fileName.contains('.') ? fileName.split('.').last.toLowerCase() : '';
-
-    if (!_allowedExtensions.contains(extension)) {
-      if (!mounted) return;
-      AppSnackBar.show(
-        context,
-        'Please upload a JPG, JPEG, PNG, or WEBP image.',
-        type: AppSnackBarType.error,
-      );
-      return;
-    }
-
-    final bytes = await pickedFile.readAsBytes();
-    if (bytes.length > _maxImageBytes) {
-      if (!mounted) return;
-      AppSnackBar.show(
-        context,
-        'Image size must be less than 10 MB.',
-        type: AppSnackBarType.error,
-      );
-      return;
-    }
-
-    if (!mounted) return;
-    setState(() => _isUploading = true);
-
-    try {
-      final uploadDataSource = UploadRemoteDataSource(
-        ref.read(apiServiceProvider),
-      );
-      final imageUrl = await uploadDataSource.uploadProfileImageBytes(
-        bytes: bytes,
-        filename: fileName.isNotEmpty ? fileName : 'profile.jpg',
-      );
-      await ref
-          .read(onboardingDraftProvider.notifier)
-          .setProfileImageUrl(imageUrl);
-      if (!mounted) return;
-      AppSnackBar.show(
-        context,
-        'Profile photo updated!',
-        type: AppSnackBarType.success,
-      );
-    } catch (error) {
-      if (!mounted) return;
-      AppSnackBar.show(
-        context,
-        'Upload failed. Please try again.',
-        type: AppSnackBarType.error,
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _isUploading = false);
-      }
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -120,6 +39,7 @@ class _HomeProfileCardState extends ConsumerState<HomeProfileCard> {
     // The Cloudinary URL replaces this preview after the background upload
     // finishes.
     final selectedOnboardingImage = ref.watch(onboardingProfileImageProvider);
+    final isChangingPhoto = ref.watch(profilePhotoChangeInProgressProvider);
     if (selectedOnboardingImage != null) {
       _lastLocalAvatarBytes = selectedOnboardingImage.bytes;
     }
@@ -235,7 +155,16 @@ class _HomeProfileCardState extends ConsumerState<HomeProfileCard> {
         ),
         Positioned(
           top: -53,
-          child: Stack(
+          // Tapping the photo changes it (the picker opens directly).
+          child: Semantics(
+            button: true,
+            label: 'Change profile photo',
+            child: GestureDetector(
+              onTap:
+                  isChangingPhoto
+                      ? null
+                      : () => changeProfilePhoto(context, ref),
+              child: Stack(
             children: [
               Container(
                 width: 120,
@@ -330,7 +259,21 @@ class _HomeProfileCardState extends ConsumerState<HomeProfileCard> {
                     ),
                   ),
                 ),
+              if (isChangingPhoto)
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.black.withValues(alpha: 0.35),
+                    ),
+                    child: const Center(
+                      child: CupertinoActivityIndicator(color: Colors.white),
+                    ),
+                  ),
+                ),
             ],
+          ),
+            ),
           ),
         ),
       ],

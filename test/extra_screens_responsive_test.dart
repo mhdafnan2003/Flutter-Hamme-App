@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hamme_app/features/auth/presentation/screens/account_suspended_screen.dart';
 import 'package:hamme_app/features/auth/presentation/screens/terms_acceptance_screen.dart';
 import 'package:hamme_app/features/profile/presentation/screens/profile_screen.dart';
-import 'package:hamme_app/features/settings/presentation/screens/settings_screen.dart';
 import 'package:hamme_app/features/safety/presentation/screens/blocked_users_screen.dart';
 import 'package:hamme_app/features/safety/domain/models/blocked_users.dart';
 import 'package:hamme_app/models/app_user.dart';
@@ -77,7 +76,7 @@ void main() {
   }
 
   testWidgets(
-    'profile keeps upgrade reachable with a long name and large text',
+    'profile keeps every setting reachable with a long name and large text',
     (tester) async {
       await pumpScreen(tester, const ProfileScreen());
       expect(
@@ -86,10 +85,12 @@ void main() {
         ),
         findsOneWidget,
       );
+      expect(find.text('@example'), findsOneWidget);
       expect(tester.takeException(), isNull);
-      await tester.ensureVisible(find.text('Upgrade to Pro'));
+      await tester.scrollUntilVisible(find.text('Delete account'), 200);
+      await tester.pump();
       expect(
-        tester.getRect(find.text('Upgrade to Pro')).bottom,
+        tester.getRect(find.text('Delete account')).bottom,
         lessThanOrEqualTo(464),
       );
       expect(tester.takeException(), isNull);
@@ -119,15 +120,6 @@ void main() {
     expect(find.text('Delete account'), findsOneWidget);
   });
 
-  testWidgets('settings retains scrollable options with large text', (
-    tester,
-  ) async {
-    await pumpScreen(tester, const SettingsScreen());
-    expect(tester.takeException(), isNull);
-    await tester.scrollUntilVisible(find.text('Delete account'), 200);
-    expect(tester.takeException(), isNull);
-  });
-
   testWidgets('blocked users keep unblock actions reachable with large text', (
     tester,
   ) async {
@@ -144,7 +136,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('profile keeps its normal bottom button position', (
+  testWidgets('profile matches the design layout on an iPhone 16', (
     tester,
   ) async {
     await pumpScreen(
@@ -154,15 +146,17 @@ void main() {
       textScale: 1,
       padding: const EdgeInsets.only(top: 59, bottom: 34),
     );
-    final button =
-        find
-            .ancestor(
-              of: find.text('Upgrade to Pro'),
-              matching: find.byType(Container),
-            )
-            .first;
-    expect(tester.getRect(button).height, 58);
-    expect(tester.getRect(button).top, closeTo(728, 0.1));
+    // Design frame: title row at y 56-119, photo 120 px from y 143.
+    final photo = tester.getRect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.label == 'Change profile photo',
+      ),
+    );
+    expect(photo.size, const Size(120, 120));
+    expect(photo.top, closeTo(143 + 3, 4));
+    expect(photo.center.dx, closeTo(393 / 2, 0.1));
     expect(tester.takeException(), isNull);
   });
 

@@ -35,3 +35,39 @@ final publicProfileProvider = FutureProvider.family<AppUser, String>((
 ) {
   return ref.watch(profileRepositoryProvider).getPublicProfile(shareCode);
 });
+
+/// Whether the signed-in user's poll link is paused (no new reactions).
+///
+/// [setPaused] flips the switch at once and rolls back if the server
+/// refuses, so the toggle never shows a state that wasn't saved.
+class LinkPauseController extends AutoDisposeAsyncNotifier<bool> {
+  int _latestChange = 0;
+
+  @override
+  Future<bool> build() {
+    return ref.watch(profileRepositoryProvider).getLinkPaused();
+  }
+
+  /// Saves [paused]. Throws when the server could not save it, after
+  /// restoring the previous state.
+  Future<void> setPaused(bool paused) async {
+    final previous = state.valueOrNull ?? false;
+    final change = ++_latestChange;
+    state = AsyncData(paused);
+    try {
+      final saved = await ref
+          .read(profileRepositoryProvider)
+          .setLinkPaused(paused);
+      // A newer tap owns the switch now.
+      if (change == _latestChange) state = AsyncData(saved);
+    } catch (_) {
+      if (change == _latestChange) state = AsyncData(previous);
+      rethrow;
+    }
+  }
+}
+
+final linkPauseProvider =
+    AsyncNotifierProvider.autoDispose<LinkPauseController, bool>(
+      LinkPauseController.new,
+    );

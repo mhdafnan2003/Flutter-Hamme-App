@@ -60,7 +60,8 @@ class CommunityGuidelinesScreen extends StatelessWidget {
                       'match with you, even anonymously.',
                 ]),
                 _Paragraph(
-                  "You can review the people you've blocked in Settings.",
+                  "You can review the people you've blocked on your Profile "
+                  'page, under Blocked users.',
                   muted: true,
                 ),
               ]),
