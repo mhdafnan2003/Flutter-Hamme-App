@@ -11,6 +11,7 @@ import 'package:hamme_app/features/sender_hints/presentation/widgets/see_hints_b
 import 'package:hamme_app/providers/billing_providers.dart';
 import 'package:hamme_app/routes/route_paths.dart';
 
+import 'osm_test_tiles.dart';
 import 'safety_test_fakes.dart';
 
 void main() {
@@ -83,6 +84,7 @@ void main() {
   });
 
   testWidgets('shows real hints and hides every empty row', (tester) async {
+    useFakeOsmTiles();
     final sentAt = DateTime(2026, 12, 12, 16, 14);
     await pumpHints(
       tester,
@@ -114,8 +116,10 @@ void main() {
     // No ISP database configured → no carrier → no row, never a guess.
     expect(find.text('Carrier/isp'), findsNothing);
     expect(find.text('Perambra, India'), findsOneWidget);
-    // Tests run as Android with no Maps key: a location card, no map.
-    expect(find.byKey(const Key('sender-hints-map')), findsNothing);
+    // Tests run as Android with no Google Maps key: an OpenStreetMap map.
+    expect(find.byKey(const Key('sender-hints-map')), findsOneWidget);
+    expect(find.byKey(const Key('sender-hints-osm-map')), findsOneWidget);
+    expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
     expect(find.text('Report user'), findsOneWidget);
     expect(find.text('Block user'), findsOneWidget);
     expect(tester.takeException(), isNull);

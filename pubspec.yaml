@@ -84,9 +84,12 @@ dependencies:
   firebase_core: ^4.14.0
   firebase_messaging: ^16.7.0
   flutter_local_notifications: ^18.0.0
-  # Sender hints map: Apple Maps on iOS (no key), Google Maps on Android.
+  # Sender hints map: Apple Maps on iOS (no key), Google Maps on Android when
+  # its key is set, otherwise OpenStreetMap via flutter_map.
   apple_maps_flutter: ^1.4.0
   google_maps_flutter: ^2.20.1
+  flutter_map: ^8.4.0
+  latlong2: ^0.10.1
 
   #--------------- ./ PACKAGES END ------------------#
 
