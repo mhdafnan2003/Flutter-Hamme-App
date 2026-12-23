@@ -2139,46 +2139,63 @@ class _PlayQueue extends StatelessWidget {
                                                     particleColor:
                                                         _anonymousNameColor,
                                                   )
-                                                  : Column(
-                                                    mainAxisSize:
-                                                        MainAxisSize.min,
-                                                    children: [
-                                                      Text(
-                                                        name,
-                                                        maxLines: 1,
-                                                        overflow:
-                                                            TextOverflow
-                                                                .ellipsis,
-                                                        style: const TextStyle(
-                                                          fontFamily:
-                                                              TFonts.nunito,
-                                                          fontWeight:
-                                                              FontWeight.w800,
-                                                          color: Colors.white,
-                                                          fontSize: 20,
-                                                        ),
-                                                      ),
-                                                      if (item.fromUserUsername
-                                                              ?.trim()
-                                                              .isNotEmpty ==
-                                                          true)
+                                                  // The photo already has the
+                                                  // screen reader's button.
+                                                  : GestureDetector(
+                                                    key: const Key(
+                                                      'play-queue-name',
+                                                    ),
+                                                    behavior:
+                                                        HitTestBehavior.opaque,
+                                                    excludeFromSemantics: true,
+                                                    onTap:
+                                                        platform == null
+                                                            ? null
+                                                            : () => accounts
+                                                                .open(platform),
+                                                    child: Column(
+                                                      mainAxisSize:
+                                                          MainAxisSize.min,
+                                                      children: [
                                                         Text(
-                                                          '@${item.fromUserUsername!.replaceAll('@', '')}',
+                                                          name,
+                                                          maxLines: 1,
+                                                          overflow:
+                                                              TextOverflow
+                                                                  .ellipsis,
                                                           style:
                                                               const TextStyle(
                                                                 fontFamily:
                                                                     TFonts
                                                                         .nunito,
-                                                                fontSize: 12,
                                                                 fontWeight:
                                                                     FontWeight
-                                                                        .w500,
+                                                                        .w800,
                                                                 color:
                                                                     Colors
                                                                         .white,
+                                                                fontSize: 20,
                                                               ),
                                                         ),
-                                                    ],
+                                                        if (item.fromUserUsername
+                                                                ?.trim()
+                                                                .isNotEmpty ==
+                                                            true)
+                                                          Text(
+                                                            '@${item.fromUserUsername!.replaceAll('@', '')}',
+                                                            style: const TextStyle(
+                                                              fontFamily:
+                                                                  TFonts.nunito,
+                                                              fontSize: 12,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w500,
+                                                              color:
+                                                                  Colors.white,
+                                                            ),
+                                                          ),
+                                                      ],
+                                                    ),
                                                   ),
                                         ),
                                       ),

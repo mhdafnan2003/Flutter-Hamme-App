@@ -295,7 +295,7 @@ void main() {
       null,
     ),
   ]) {
-    testWidgets('tapping the photo opens $name', (tester) async {
+    testWidgets('tapping the photo or name opens $name', (tester) async {
       final semantics = tester.ensureSemantics();
       final opened = recordOpenedLinks(appInstalled: true);
       await pumpScreen(
@@ -317,6 +317,8 @@ void main() {
       for (final spot in [
         tester.getCenter(photo),
         tester.getRect(photo).centerRight - const Offset(4, 0),
+        if (vote.metadata == null)
+          tester.getCenter(find.byKey(const Key('play-queue-name'))),
       ]) {
         opened.clear();
         await tester.tapAt(spot);
