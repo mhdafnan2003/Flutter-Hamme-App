@@ -62,7 +62,14 @@ final class AppConstants {
   static bool get showDeveloperLogoutButton =>
       !kReleaseMode && dotenv.env['SHOW_DEV_LOGOUT_BUTTON'] == 'true';
 
-  static String buildUserShareLink(String? shareCode) {
+  /// The poll link as people see, copy and share it, e.g.
+  /// "hamme.app/u/govind4k7". The site moves it to its https://www address.
+  static String buildUserShareLink(String? shareCode) => buildUserShareUrl(
+    shareCode,
+  ).replaceFirst(RegExp(r'^https?://(www\.)?'), '');
+
+  /// The full poll address, for code that needs a complete URL.
+  static String buildUserShareUrl(String? shareCode) {
     final cleaned = (shareCode ?? '').trim().replaceAll('@', '');
     if (cleaned.isEmpty) {
       return shareLinkBase;

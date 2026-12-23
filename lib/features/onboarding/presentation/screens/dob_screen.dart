@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hamme_app/core/constants/app_constants.dart';
 import 'package:hamme_app/providers/onboarding_providers.dart';
-import 'package:hamme_app/routes/route_paths.dart';
 import 'package:hamme_app/utils/constants/colors.dart';
 import 'package:hamme_app/utils/constants/fonts.dart';
 import 'package:hamme_app/utils/constants/image_strings.dart';
@@ -12,6 +11,7 @@ import 'package:hamme_app/utils/constants/text_strings.dart';
 import '../../../../../core/widgets/gradient_button.dart';
 import '../widgets/age_picker_wheel.dart';
 import '../widgets/dob_top_bar.dart';
+import '../widgets/terms_consent_text.dart';
 
 class DobScreen extends ConsumerStatefulWidget {
   const DobScreen({super.key});
@@ -85,6 +85,15 @@ class _DobScreenState extends ConsumerState<DobScreen> {
     }
   }
 
+  /// Continuing is the agreement to the terms named under the button. The
+  /// agreed version is sent when the account is created.
+  Future<void> _onNext() async {
+    final draft = ref.read(onboardingDraftProvider.notifier);
+    await draft.setBirthday(_selectedBirthday);
+    await draft.setTermsAccepted(kCurrentTermsVersion);
+    if (mounted) context.go('/onboarding/name');
+  }
+
   @override
   Widget build(BuildContext context) {
     final textScaler = MediaQuery.textScalerOf(context);
@@ -107,7 +116,7 @@ class _DobScreenState extends ConsumerState<DobScreen> {
                   // gaps remain unchanged; on shorter devices they contract
                   // before the page falls back to scrolling.
                   const fixedContentHeight = 350.0;
-                  const referenceTrailingSpace = 69.0;
+                  const referenceTrailingSpace = 38.0;
                   const referenceGapTotal = 241.0;
                   final gapScale = ((constraints.maxHeight -
                               fixedContentHeight -
@@ -209,17 +218,18 @@ class _DobScreenState extends ConsumerState<DobScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 16, 24, 27),
-              child: GradientButton(
-                label: TTexts.next,
-                borderRadius: 22,
-                fontWeight: FontWeight.w800,
-                onTap: () {
-                  ref
-                      .read(onboardingDraftProvider.notifier)
-                      .setBirthday(_selectedBirthday);
-                  context.go(RoutePaths.onboardingCommunityRules);
-                },
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 14),
+              child: Column(
+                children: [
+                  GradientButton(
+                    label: TTexts.next,
+                    borderRadius: 22,
+                    fontWeight: FontWeight.w800,
+                    onTap: _onNext,
+                  ),
+                  const SizedBox(height: 12),
+                  const TermsConsentText(),
+                ],
               ),
             ),
           ],

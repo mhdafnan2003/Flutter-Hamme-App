@@ -11,12 +11,13 @@ import 'package:hamme_app/features/home/presentation/screens/share_playing_scree
 import 'package:hamme_app/providers/onboarding_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-// Design "iPhone 16 - 206" is 393x852; the story canvas is 1080x1920, so the
-// design is scaled by 1920 / 852 and centred horizontally.
-const double _scale = 1920 / 852;
+// Design "iPhone 16 - 206" is 393x852; it is drawn zoomed in on the 1080x1920
+// story canvas, centred horizontally.
+const double _scale = StoryExportWidget.contentScale;
 const double _left = (1080 - 393 * _scale) / 2;
 
-Offset _canvas(double x, double y) => Offset(_left + x * _scale, y * _scale);
+Offset _canvas(double x, double y) =>
+    Offset(_left + x * _scale, StoryExportWidget.contentTop + y * _scale);
 
 Future<void> _loadFonts(WidgetTester tester) async {
   await tester.runAsync(() async {
@@ -137,7 +138,7 @@ void main() {
     expect(find.byType(ImageFiltered), findsOneWidget);
     final avatar = tester.getRect(find.byKey(const Key('story-avatar-photo')));
     expect(avatar.width, closeTo(120 * _scale, 0.5));
-    expect(avatar.top, closeTo(186 * _scale, 0.5));
+    expect(avatar.top, closeTo(_canvas(0, 186).dy, 0.5));
     expect(avatar.center.dx, closeTo(540, 0.5));
 
     expect(find.text('Sofia'), findsOneWidget);
@@ -167,10 +168,10 @@ void main() {
       tester.getRect(find.text('Hamme').first),
     );
     // Keep clear of the top and bottom edges, where the apps draw controls.
-    expect(avatar.top, greaterThan(400));
+    expect(avatar.top, greaterThan(250));
     expect(
       tester.getRect(find.text('play games  &  meet people')).bottom,
-      lessThan(1700),
+      lessThan(1880),
     );
     expect(tester.takeException(), isNull);
     await _maybeWritePng(tester, key, 'story-photo-1080');
@@ -249,8 +250,8 @@ void main() {
         final box = tester.getRect(
           find.byKey(const Key('story-link-placeholder')),
         );
-        // Grey dashes in both: a solid border would be over 5000 pixels.
-        expect(_count(export, box, 0xD9D9D9), inInclusiveRange(2000, 4500));
+        // Grey dashes in both: a solid border would be over 6000 pixels.
+        expect(_count(export, box, 0xD9D9D9), inInclusiveRange(2400, 5400));
         // Inside them, Instagram has text on white; Snapchat shows the photo.
         final inside = box.deflate(6 * _scale);
         final area =

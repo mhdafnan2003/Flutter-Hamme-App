@@ -24,7 +24,6 @@ void main() {
     test('completed authenticated users cannot remain in onboarding', () {
       for (final path in [
         '/onboarding/dob',
-        RoutePaths.onboardingCommunityRules,
         '/onboarding/name',
         '/onboarding/profile_upload',
         '/onboarding/social_media',
@@ -81,12 +80,12 @@ void main() {
       );
     });
 
-    test('signed-out users can open the sign-up community rules step', () {
+    test('signed-out users can open the name step', () {
       expect(
         redirect(
           authStatus: AuthStatus.unauthenticated,
           onboardingComplete: false,
-          path: RoutePaths.onboardingCommunityRules,
+          path: '/onboarding/name',
         ),
         isNull,
       );

@@ -12,20 +12,23 @@ import 'who_is_this_dialog.dart';
 
 /// Opens Sender hints for an anonymous web-vote [match]. Someone without Pro
 /// sees the Pro page first: buying it there continues to the hints, backing out
-/// asks once more ([showWhoIsThisDialog]). The backend checks Pro again.
+/// asks once more ([showWhoIsThisDialog]), and saying yes there starts the
+/// payment right away. The backend checks Pro again.
 ///
 /// Returns true when the user reported or blocked the voter from the hints
 /// screen, so the caller can leave a screen that shows the match.
 Future<bool> openSenderHints(BuildContext context, MatchRecord match) async {
   final container = ProviderScope.containerOf(context, listen: false);
+  var page = '/pro';
   while (!container.read(isProProvider)) {
-    await context.push('/pro');
+    await context.push(page);
     if (!context.mounted) return false;
     if (container.read(isProProvider)) break;
     final draft = await container.read(onboardingDraftProvider.future);
     if (!context.mounted) return false;
     final wantsToKnow = await showWhoIsThisDialog(context, name: draft.name);
     if (!wantsToKnow || !context.mounted) return false;
+    page = '/pro?buy=1';
   }
   final removed = await context.push<bool>(
     RoutePaths.senderHints,

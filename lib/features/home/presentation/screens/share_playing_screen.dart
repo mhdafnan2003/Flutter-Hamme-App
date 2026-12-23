@@ -49,6 +49,7 @@ class SharePlayingScreen extends ConsumerStatefulWidget {
       final session = ref.read(authControllerProvider).value;
       final shareCode = session?.user.shareCode;
       final shareLink = AppConstants.buildUserShareLink(shareCode);
+      final shareUrl = AppConstants.buildUserShareUrl(shareCode);
 
       // Auto-copy share link to clipboard so user can paste into link sticker
       await Clipboard.setData(ClipboardData(text: shareLink));
@@ -62,7 +63,7 @@ class SharePlayingScreen extends ConsumerStatefulWidget {
             // Snap Creative Kit opens the image in Snapchat's Preview editor.
             final launchResult = await _storyChannel.invokeMethod<String>(
               'shareToSnapchatStory',
-              {'imagePath': tempPath, 'attributionUrl': shareLink},
+              {'imagePath': tempPath, 'attributionUrl': shareUrl},
             );
             if (launchResult == 'SUCCESS') return;
           }
@@ -91,7 +92,7 @@ class SharePlayingScreen extends ConsumerStatefulWidget {
           if (instagramInstalled) {
             final launchResult = await _storyChannel.invokeMethod<String>(
               'shareToInstagramStory',
-              {'imagePath': tempPath, 'attributionUrl': shareLink},
+              {'imagePath': tempPath, 'attributionUrl': shareUrl},
             );
             if (launchResult == 'SUCCESS') return;
           }
@@ -245,6 +246,11 @@ class StoryExportWidget extends StatelessWidget {
   static const Size designSize = Size(393, 852);
   static const double _scale = 1920 / 852;
 
+  /// The card and texts are drawn larger than the design frame, so they fill
+  /// the story; the frame's empty top and bottom fall outside the picture.
+  static const double contentScale = 2.718;
+  static const double contentTop = -178;
+
   static const String arrowsAsset = 'assets/images/story_arrows_up.svg';
   static const String linkIconAsset =
       'assets/images/story_link_sticker_icon.svg';
@@ -306,19 +312,18 @@ class StoryExportWidget extends StatelessWidget {
                   ),
                 ),
               ),
-            Center(
-              child: SizedBox(
-                width: designSize.width * _scale,
-                height: canvasSize.height,
-                child: FittedBox(
-                  fit: BoxFit.contain,
-                  child: SizedBox.fromSize(
-                    size: designSize,
-                    child: _StoryContent(
-                      name: name,
-                      photo: photo,
-                      stickerText: stickerText(platform),
-                    ),
+            Positioned(
+              left: (canvasSize.width - designSize.width * contentScale) / 2,
+              top: contentTop,
+              width: designSize.width * contentScale,
+              height: designSize.height * contentScale,
+              child: FittedBox(
+                child: SizedBox.fromSize(
+                  size: designSize,
+                  child: _StoryContent(
+                    name: name,
+                    photo: photo,
+                    stickerText: stickerText(platform),
                   ),
                 ),
               ),

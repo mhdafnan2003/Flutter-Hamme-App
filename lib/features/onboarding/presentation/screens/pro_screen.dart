@@ -23,12 +23,19 @@ import '../widgets/went_pro_today.dart';
 import 'package:hamme_app/utils/popups/app_snack_bar.dart';
 
 class ProScreen extends ConsumerStatefulWidget {
-  const ProScreen({super.key, this.isOnboarding = true});
+  const ProScreen({
+    super.key,
+    this.isOnboarding = true,
+    this.startPurchase = false,
+  });
 
   /// When false, the screen acts as a standalone upgrade page reachable from
   /// the profile. It will not run onboarding/guest-register logic and will pop
   /// back instead of navigating to home.
   final bool isOnboarding;
+
+  /// Opens the store's payment sheet at once, as if Continue was tapped.
+  final bool startPurchase;
 
   @override
   ConsumerState<ProScreen> createState() => _ProScreenState();
@@ -47,7 +54,11 @@ class _ProScreenState extends ConsumerState<ProScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _handleRegistrationError(ref.read(onboardingRegistrationProvider));
-      if (ref.read(isProProvider)) unawaited(_dismiss());
+      if (ref.read(isProProvider)) {
+        unawaited(_dismiss());
+      } else if (widget.startPurchase) {
+        unawaited(_buyPro());
+      }
     });
   }
 
@@ -377,10 +388,45 @@ class _ProScreenState extends ConsumerState<ProScreen> {
                           showWentProToday ? 158.0 : 148.0;
                       // Use a compact composition on shorter phones so the
                       // plan details and pinned legal actions fit together.
-                      final compact = constraints.maxHeight < 608;
+                      // A message under the button needs room too; without it
+                      // the lines below were pushed out of view.
+                      final errorStyle = TextStyle(
+                        color:
+                            billing.paymentAwaitingApproval &&
+                                    billing.error == null
+                                ? TColors.hammePrimary
+                                : Colors.redAccent,
+                        fontFamily: TFonts.nunito,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                        height: 16 / 12,
+                      );
+                      const errorGap = 6.0;
+                      final errorHeight =
+                          errorText == null
+                              ? 0.0
+                              : errorGap +
+                                  measureText(
+                                    context,
+                                    errorText,
+                                    errorStyle,
+                                    maxWidth:
+                                        constraints.maxWidth -
+                                        2 * horizontalPadding,
+                                  ).height;
+                      final footerHeight = 19.0 + footerBottomPadding;
+                      // Space left for the gaps when the full-size (492pt) or
+                      // the compact (376pt) parts and the message are placed.
+                      final room =
+                          constraints.maxHeight - footerHeight - errorHeight;
+                      final compact =
+                          constraints.maxHeight < 608 ||
+                          (errorText != null && room < 492 + 40);
                       // The smallest phones (320x568) must still show the
                       // price without scrolling.
-                      final tiny = constraints.maxHeight < 460;
+                      final tiny =
+                          constraints.maxHeight < 460 ||
+                          (errorText != null && room < 376 + 20);
                       final titleHeight =
                           tiny
                               ? 44.0
@@ -424,13 +470,31 @@ class _ProScreenState extends ConsumerState<ProScreen> {
                           featureCardHeight +
                           (showWentProToday ? WentProToday.height : 0) +
                           ctaHeight +
+                          errorHeight +
                           billingHeight;
-                      final footerHeight = 19.0 + footerBottomPadding;
                       final gapScale = ((constraints.maxHeight -
                                   fixedContentHeight -
                                   footerHeight) /
                               referenceGapTotal)
                           .clamp(0.0, 1.25);
+
+                      // One width for all rows, so they shrink by the same
+                      // amount on narrow phones and keep equal text sizes.
+                      final featureTextWidth =
+                          ProFeature.widestText(context, const [
+                            (
+                              'See who reacted to you',
+                              'Get hints to help you reveal your\nviewers.',
+                            ),
+                            (
+                              'Unlimited Rewinds',
+                              'Picked wrong? Go back and change\nyour pick.',
+                            ),
+                            (
+                              'Unlimited Play',
+                              'No waiting, Play every profile,\nanytime.',
+                            ),
+                          ]);
 
                       double gap(double referenceValue) =>
                           referenceValue * gapScale;
@@ -490,6 +554,7 @@ class _ProScreenState extends ConsumerState<ProScreen> {
                                                 title: 'See who reacted to you',
                                                 subtitle:
                                                     'Get hints to help you reveal your\nviewers.',
+                                                textWidth: featureTextWidth,
                                               ),
                                             ),
                                             SizedBox(height: featureGap),
@@ -502,6 +567,7 @@ class _ProScreenState extends ConsumerState<ProScreen> {
                                                 title: 'Unlimited Rewinds',
                                                 subtitle:
                                                     'Picked wrong? Go back and change\nyour pick.',
+                                                textWidth: featureTextWidth,
                                               ),
                                             ),
                                             SizedBox(height: lastFeatureGap),
@@ -514,6 +580,7 @@ class _ProScreenState extends ConsumerState<ProScreen> {
                                                 title: 'Unlimited Play',
                                                 subtitle:
                                                     'No waiting, Play every profile,\nanytime.',
+                                                textWidth: featureTextWidth,
                                               ),
                                             ),
                                           ],
@@ -620,19 +687,10 @@ class _ProScreenState extends ConsumerState<ProScreen> {
                                         ),
                                       ),
                                       if (errorText != null) ...[
-                                        const SizedBox(height: 6),
+                                        const SizedBox(height: errorGap),
                                         Text(
                                           errorText,
-                                          style: TextStyle(
-                                            color:
-                                                billing.paymentAwaitingApproval &&
-                                                        billing.error == null
-                                                    ? TColors.hammePrimary
-                                                    : Colors.redAccent,
-                                            fontFamily: TFonts.nunito,
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 12,
-                                          ),
+                                          style: errorStyle,
                                           textAlign: TextAlign.center,
                                         ),
                                       ],

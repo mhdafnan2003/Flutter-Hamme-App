@@ -9,7 +9,6 @@ import 'package:hamme_app/core/utils/app_exception.dart';
 import 'package:hamme_app/core/utils/content_filter.dart';
 import 'package:hamme_app/providers/onboarding_providers.dart';
 import 'package:hamme_app/providers/onboarding_registration_provider.dart';
-import 'package:hamme_app/routes/route_paths.dart';
 import 'package:hamme_app/utils/constants/colors.dart';
 import 'package:hamme_app/utils/constants/fonts.dart';
 import 'package:hamme_app/utils/constants/text_strings.dart';
@@ -391,11 +390,11 @@ class _SocialMediaScreenState extends ConsumerState<SocialMediaScreen> {
       final draft = ref.read(onboardingDraftProvider).value;
       if (draft == null) throw Exception('Onboarding data is missing.');
 
-      // Nobody gets an account without agreeing to the community rules
+      // Nobody gets an account without agreeing to the terms
       // (e.g. an onboarding draft saved by an older app version).
       final acceptedTerms = draft.termsAcceptedVersion;
       if (acceptedTerms == null || acceptedTerms < kCurrentTermsVersion) {
-        if (mounted) context.go(RoutePaths.onboardingCommunityRules);
+        if (mounted) context.go('/onboarding/dob');
         return;
       }
 

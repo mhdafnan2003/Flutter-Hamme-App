@@ -12,7 +12,6 @@ import 'package:hamme_app/models/app_user.dart';
 import 'package:hamme_app/providers/billing_providers.dart';
 import 'package:hamme_app/features/onboarding/presentation/screens/pro_screen.dart';
 import 'package:hamme_app/providers/auth_providers.dart';
-import 'package:hamme_app/routes/route_paths.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Records guest-register calls instead of hitting the network.
@@ -90,7 +89,7 @@ Future<void> _pumpOnboarding(
         builder: (_, _) => const SocialMediaScreen(),
       ),
       for (final path in [
-        RoutePaths.onboardingCommunityRules,
+        '/onboarding/dob',
         '/onboarding/profile_upload',
       ])
         GoRoute(path: path, builder: (_, _) => Text('screen $path')),
@@ -261,7 +260,7 @@ void main() {
     expect(auth.calls, 1);
   });
 
-  testWidgets('no account is created without agreeing to the rules', (
+  testWidgets('no account is created without agreeing to the terms', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({'onboarding_name': 'Harshit'});
@@ -278,7 +277,7 @@ void main() {
 
     expect(auth.calls, 0);
     expect(
-      find.text('screen ${RoutePaths.onboardingCommunityRules}'),
+      find.text('screen /onboarding/dob'),
       findsOneWidget,
     );
   });

@@ -1,16 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
 import 'package:hamme_app/core/constants/community_rules.dart';
 import 'package:hamme_app/features/auth/presentation/screens/account_suspended_screen.dart';
 import 'package:hamme_app/features/auth/presentation/screens/terms_acceptance_screen.dart';
-import 'package:hamme_app/features/onboarding/presentation/screens/community_rules_screen.dart';
 import 'package:hamme_app/features/settings/presentation/screens/community_guidelines_screen.dart';
 import 'package:hamme_app/models/app_user.dart';
 import 'package:hamme_app/models/auth_session.dart';
 import 'package:hamme_app/providers/auth_providers.dart';
-import 'package:hamme_app/routes/route_paths.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeAuthController extends AuthController {
@@ -39,82 +36,6 @@ class _FakeAuthController extends AuthController {
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-  });
-
-  testWidgets('sign-up rules step requires ticking the agreement', (
-    tester,
-  ) async {
-    final router = GoRouter(
-      initialLocation: RoutePaths.onboardingCommunityRules,
-      routes: [
-        GoRoute(
-          path: RoutePaths.onboardingCommunityRules,
-          builder: (_, _) => const CommunityRulesScreen(),
-        ),
-        GoRoute(
-          path: '/onboarding/name',
-          builder: (_, _) => const Text('name step'),
-        ),
-        GoRoute(
-          path: RoutePaths.communityGuidelines,
-          builder: (_, _) => const CommunityGuidelinesScreen(),
-        ),
-      ],
-    );
-    addTearDown(router.dispose);
-    await tester.pumpWidget(
-      ProviderScope(child: MaterialApp.router(routerConfig: router)),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text('Hamme community rules'), findsOneWidget);
-    expect(
-      find.textContaining('zero tolerance for objectionable content'),
-      findsOneWidget,
-    );
-
-    // Not agreed yet: the button does nothing.
-    await tester.tap(find.text('I agree'));
-    await tester.pumpAndSettle();
-    expect(find.text('name step'), findsNothing);
-
-    await tester.tap(find.text(CommunityRules.agreementLabel));
-    await tester.pump();
-    await tester.tap(find.text('I agree'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('name step'), findsOneWidget);
-    final preferences = await SharedPreferences.getInstance();
-    expect(preferences.getInt('onboarding_terms_accepted_version'), 1);
-  });
-
-  testWidgets('sign-up rules link to the in-app community guidelines', (
-    tester,
-  ) async {
-    final router = GoRouter(
-      initialLocation: RoutePaths.onboardingCommunityRules,
-      routes: [
-        GoRoute(
-          path: RoutePaths.onboardingCommunityRules,
-          builder: (_, _) => const CommunityRulesScreen(),
-        ),
-        GoRoute(
-          path: RoutePaths.communityGuidelines,
-          builder: (_, _) => const CommunityGuidelinesScreen(),
-        ),
-      ],
-    );
-    addTearDown(router.dispose);
-    await tester.pumpWidget(
-      ProviderScope(child: MaterialApp.router(routerConfig: router)),
-    );
-    await tester.pumpAndSettle();
-
-    await tester.ensureVisible(find.text('Community Guidelines'));
-    await tester.tap(find.text('Community Guidelines'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Not allowed on Hamme'), findsOneWidget);
   });
 
   testWidgets('terms gate requires agreement and offers a way out', (

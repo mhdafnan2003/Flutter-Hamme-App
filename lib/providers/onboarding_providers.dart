@@ -18,7 +18,7 @@ class OnboardingDraft {
   final String? username;
   final String? profileImageUrl;
 
-  /// Terms version agreed to on the community rules step; sent with
+  /// Terms version agreed to on the first sign-up step; sent with
   /// guest-register so the account is created with the acceptance recorded.
   final int? termsAcceptedVersion;
 

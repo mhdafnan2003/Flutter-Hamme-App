@@ -19,11 +19,26 @@ class _FakeStore extends BillingController {
   @override
   BillingState build() => const BillingState();
 
+  static int buyCalls = 0;
+
+  /// The user closes the store's payment sheet.
+  static bool cancelled = false;
+
   @override
-  Future<void> buyPro() async => state = state.copyWith(isPro: true);
+  Future<void> buyPro() async {
+    buyCalls++;
+    // The store always takes a moment to answer.
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    if (!cancelled) state = state.copyWith(isPro: true);
+  }
 }
 
 void main() {
+  setUp(() {
+    _FakeStore.buyCalls = 0;
+    _FakeStore.cancelled = false;
+  });
+
   final question = find.byType(WhoIsThisDialog);
   final whoSentThis = find.byKey(const Key('reveal-button'));
 
@@ -85,7 +100,11 @@ void main() {
         ),
         GoRoute(
           path: '/pro',
-          builder: (_, _) => const ProScreen(isOnboarding: false),
+          builder:
+              (_, state) => ProScreen(
+                isOnboarding: false,
+                startPurchase: state.uri.queryParameters['buy'] == '1',
+              ),
         ),
         GoRoute(
           path: RoutePaths.senderHints,
@@ -159,21 +178,27 @@ void main() {
     expect(question, findsNothing);
   });
 
-  testWidgets('I WANT TO KNOW opens Pro again, buying opens the hints', (
+  testWidgets('I WANT TO KNOW starts the payment, buying opens the hints', (
     tester,
   ) async {
     await pumpMatch(tester);
     await openMatchThenPro(tester);
     await tap(tester, closePro());
+    expect(_FakeStore.buyCalls, 0);
+
+    // Cancelling the payment stays on Pro; closing it asks again.
+    _FakeStore.cancelled = true;
     await tap(tester, find.text('I WANT TO KNOW'));
+    expect(_FakeStore.buyCalls, 1);
     expect(find.byType(ProScreen).hitTestable(), findsOneWidget);
     expect(question, findsNothing);
 
     await tap(tester, closePro());
     expect(question, findsOneWidget);
+    _FakeStore.cancelled = false;
     await tap(tester, find.text('I WANT TO KNOW'));
-
-    await tap(tester, find.text('Continue'));
+    await settle(tester);
+    expect(_FakeStore.buyCalls, 2);
     expect(find.byType(ProScreen), findsNothing);
     expect(question, findsNothing);
     expect(find.text('HINTS PAGE').hitTestable(), findsOneWidget);
@@ -186,6 +211,7 @@ void main() {
     await pumpMatch(tester);
     await openMatchThenPro(tester);
     await tap(tester, find.text('Continue'));
+    await settle(tester);
     expect(question, findsNothing);
     expect(find.text('HINTS PAGE').hitTestable(), findsOneWidget);
   });

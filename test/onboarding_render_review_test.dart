@@ -6,7 +6,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hamme_app/features/onboarding/presentation/screens/community_rules_screen.dart';
 import 'package:hamme_app/features/onboarding/presentation/screens/dob_screen.dart';
 import 'package:hamme_app/features/onboarding/presentation/screens/name_screen.dart';
 import 'package:hamme_app/features/onboarding/presentation/screens/profile_upload_screen.dart';
@@ -71,7 +70,6 @@ void main() {
       'photo': const ProfileUploadScreen(),
       'social': const SocialMediaScreen(),
       'pro': const ProScreen(),
-      'community': const CommunityRulesScreen(),
     };
     for (final entry in screens.entries) {
       final keyboard = ['name', 'social'].contains(entry.key);
@@ -122,7 +120,8 @@ void main() {
             closeTo(130, 1),
           );
           expect(tester.getRect(find.text('years old')).top, closeTo(348, 1));
-          expect(tester.getRect(find.text('Next')).center.dy, closeTo(763, 1));
+          // Higher than on the other steps: the terms line is under it.
+          expect(tester.getRect(find.text('Next')).center.dy, closeTo(732, 1));
           break;
         case 'name':
           expect(

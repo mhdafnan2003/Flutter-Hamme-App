@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hamme_app/providers/onboarding_providers.dart';
-import 'package:hamme_app/routes/route_paths.dart';
 import 'package:hamme_app/utils/constants/colors.dart';
 import 'package:hamme_app/utils/constants/fonts.dart';
 import 'package:hamme_app/utils/constants/image_strings.dart';
@@ -66,7 +65,7 @@ class _NameScreenState extends ConsumerState<NameScreen> {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             DobTopBar(
-              onBack: () => context.go(RoutePaths.onboardingCommunityRules),
+              onBack: () => context.go('/onboarding/dob'),
               progress: _progress,
             ),
             Expanded(

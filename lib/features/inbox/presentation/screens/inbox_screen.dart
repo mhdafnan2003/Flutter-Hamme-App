@@ -80,6 +80,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       final session = ref.read(authControllerProvider).value;
       final shareCode = session?.user.shareCode;
       final shareLink = AppConstants.buildUserShareLink(shareCode);
+      final shareUrl = AppConstants.buildUserShareUrl(shareCode);
 
       // Auto-copy share link to clipboard so user can paste into link sticker
       await Clipboard.setData(ClipboardData(text: shareLink));
@@ -95,7 +96,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
             if (isInstalled) {
               final launchResult = await _storyChannel.invokeMethod<String>(
                 'shareToSnapchatStory',
-                {'imagePath': tempPath, 'attributionUrl': shareLink},
+                {'imagePath': tempPath, 'attributionUrl': shareUrl},
               );
               if (launchResult == 'SUCCESS') return;
             }
@@ -125,7 +126,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
           if (instagramInstalled) {
             final launchResult = await _storyChannel.invokeMethod<String>(
               'shareToInstagramStory',
-              {'imagePath': tempPath, 'attributionUrl': shareLink},
+              {'imagePath': tempPath, 'attributionUrl': shareUrl},
             );
             if (launchResult == 'SUCCESS') return;
           }

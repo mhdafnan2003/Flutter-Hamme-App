@@ -9,8 +9,7 @@ import '../constants/app_constants.dart';
 import '../constants/community_rules.dart';
 import '../utils/link_launcher.dart';
 
-/// The zero-tolerance statement and key rules shown on the agreement screens
-/// (sign-up step and terms gate). Styled for those light, full-screen pages.
+/// The zero-tolerance statement and key rules shown on the terms gate.
 class CommunityRulesSummary extends StatelessWidget {
   const CommunityRulesSummary({super.key});
 

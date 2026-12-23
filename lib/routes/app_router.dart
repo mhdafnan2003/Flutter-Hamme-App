@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../features/auth/presentation/screens/account_suspended_screen.dart';
 import '../features/auth/presentation/screens/terms_acceptance_screen.dart';
-import '../features/onboarding/presentation/screens/community_rules_screen.dart';
 import '../features/onboarding/presentation/screens/dob_screen.dart';
 import '../features/onboarding/presentation/screens/name_screen.dart';
 import '../features/home/presentation/screens/home_screen.dart';
@@ -53,7 +52,7 @@ class RouterTransitionNotifier extends ChangeNotifier {
 /// [termsAccepted] is false while the signed-in user still has to agree to
 /// the current terms; they are held on the terms gate, except during the
 /// sign-up hand-off (the account was created after agreeing on the
-/// community rules step). [accountSuspended] shows the suspension notice
+/// first sign-up step). [accountSuspended] shows the suspension notice
 /// and nothing else.
 String? resolveAuthRedirect({
   required AuthStatus authStatus,
@@ -123,10 +122,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/', redirect: (_, _) => '/home'),
       GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
       GoRoute(path: '/onboarding/dob', builder: (_, _) => const DobScreen()),
-      GoRoute(
-        path: RoutePaths.onboardingCommunityRules,
-        builder: (_, _) => const CommunityRulesScreen(),
-      ),
       GoRoute(path: '/onboarding/name', builder: (_, _) => const NameScreen()),
       GoRoute(
         path: '/onboarding/profile_upload',
@@ -139,7 +134,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/onboarding/pro', builder: (_, _) => const ProScreen()),
       GoRoute(
         path: '/pro',
-        builder: (_, _) => const ProScreen(isOnboarding: false),
+        builder:
+            (_, state) => ProScreen(
+              isOnboarding: false,
+              startPurchase: state.uri.queryParameters['buy'] == '1',
+            ),
       ),
       GoRoute(
         path: RoutePaths.profile,

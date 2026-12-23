@@ -1,4 +1,9 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hamme_app/features/onboarding/presentation/screens/pro_screen.dart';
@@ -276,4 +281,118 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  for (final (size, padding, error) in const [
+    (Size(393, 852), EdgeInsets.only(top: 59, bottom: 34), _shortError),
+    (Size(360, 800), EdgeInsets.only(top: 24, bottom: 24), _shortError),
+    (Size(360, 800), EdgeInsets.only(top: 24, bottom: 48), _longError),
+    (Size(360, 640), EdgeInsets.only(top: 24, bottom: 24), _longError),
+    (Size(320, 568), EdgeInsets.only(top: 20), _shortError),
+  ]) {
+    testWidgets('shows a whole ${error.length}-letter error at $size', (
+      tester,
+    ) async {
+      await _loadNunito(tester);
+      await pumpProScreen(
+        tester,
+        size: size,
+        padding: padding,
+        controller: _FailedBillingController(error),
+      );
+      final footerTop = tester.getRect(find.text('Restore')).top;
+      for (final text in [
+        find.text('1000+ went PRO today'),
+        find.text(error),
+        find.text('Loading price…'),
+      ]) {
+        expect(text.hitTestable(), findsOneWidget);
+        expect(tester.getRect(text).bottom, lessThanOrEqualTo(footerTop));
+      }
+      expect(
+        tester.getRect(find.text(error)).bottom,
+        lessThanOrEqualTo(tester.getRect(find.text('Loading price…')).top),
+      );
+      expect(
+        tester
+            .state<ScrollableState>(find.byType(Scrollable))
+            .position
+            .maxScrollExtent,
+        closeTo(0, 0.5),
+      );
+      expect(tester.takeException(), isNull);
+      await _writePng(
+        tester,
+        'pro-error-${size.width.toInt()}x${size.height.toInt()}-${error.length}',
+      );
+    });
+  }
+
+  for (final width in [320.0, 360.0, 393.0]) {
+    testWidgets('all feature rows have the same text size at $width', (
+      tester,
+    ) async {
+      await _loadNunito(tester);
+      await pumpProScreen(tester, size: Size(width, 800));
+      for (final lines in [
+        ['See who reacted to you', 'Unlimited Rewinds', 'Unlimited Play'],
+        ['viewers.', 'your pick.', 'anytime.'],
+      ]) {
+        final heights =
+            lines
+                .map((line) => tester.getRect(find.text(line)).height)
+                .toList();
+        expect(heights[1], closeTo(heights[0], 0.01));
+        expect(heights[2], closeTo(heights[0], 0.01));
+      }
+      expect(tester.takeException(), isNull);
+      await _writePng(tester, 'pro-rows-${width.toInt()}');
+    });
+  }
+}
+
+const _shortError =
+    "Couldn't complete the purchase. Please try again in a moment.";
+const _longError =
+    'Your payment went through, but Pro could not be confirmed yet. Check your '
+    'connection and tap Restore purchase. You will not be charged again.';
+
+class _FailedBillingController extends _FakeBillingController {
+  _FailedBillingController(this.message);
+
+  final String message;
+
+  @override
+  BillingState build() => BillingState(error: message);
+}
+
+Future<void> _loadNunito(WidgetTester tester) => tester.runAsync(
+  () =>
+      (FontLoader('Nunito')..addFont(
+        rootBundle.load('assets/fonts/Nunito-VariableFont_wght.ttf'),
+      )).load(),
+);
+
+/// With RENDER_UI=1, saves the page as a picture to look at.
+Future<void> _writePng(WidgetTester tester, String name) async {
+  if (Platform.environment['RENDER_UI'] != '1') return;
+  await tester.runAsync(() async {
+    for (final image in tester.widgetList<Image>(find.byType(Image))) {
+      await precacheImage(image.image, tester.element(find.byType(ProScreen)));
+    }
+  });
+  await tester.pump(const Duration(milliseconds: 100));
+  await tester.runAsync(() async {
+    final layer = tester.binding.renderViews.single.debugLayer! as OffsetLayer;
+    final image = await layer.toImage(
+      Offset.zero & tester.view.physicalSize / tester.view.devicePixelRatio,
+      pixelRatio: 2,
+    );
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    final directory = Directory('${Directory.systemTemp.path}/hamme-ui-review');
+    await directory.create(recursive: true);
+    await File(
+      '${directory.path}/$name.png',
+    ).writeAsBytes(bytes!.buffer.asUint8List());
+    image.dispose();
+  });
 }

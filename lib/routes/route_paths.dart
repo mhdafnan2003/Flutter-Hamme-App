@@ -1,10 +1,6 @@
 /// Paths of the community-rules and account-safety routes, shared by the
 /// router's redirect logic and the screens that link to them.
 abstract final class RoutePaths {
-  /// Sign-up step where new users agree to the community rules before their
-  /// account is created.
-  static const String onboardingCommunityRules = '/onboarding/community_rules';
-
   /// Blocking gate for signed-in users who haven't agreed to the current
   /// terms version.
   static const String termsGate = '/terms';
