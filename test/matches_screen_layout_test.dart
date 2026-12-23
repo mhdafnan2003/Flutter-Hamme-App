@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hamme_app/core/widgets/animated_spoiler.dart';
 import 'package:hamme_app/features/matches/presentation/screens/matches_screen.dart';
 import 'package:hamme_app/features/shared/presentation/widgets/get_new_reactions_button.dart';
 import 'package:hamme_app/models/match_record.dart';
@@ -18,6 +19,7 @@ void main() {
     Size size, {
     List<MatchRecord> matches = const [],
     double textScale = 1,
+    bool settle = true,
   }) async {
     await tester.runAsync(() async {
       await (FontLoader('Nunito')..addFont(
@@ -48,7 +50,11 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump();
+    }
   }
 
   testWidgets('places the empty page like the design', (tester) async {
@@ -137,6 +143,64 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('shows the account the person really added', (tester) async {
+    MatchRecord match(String id, {String instagram = '', String snap = ''}) {
+      final base = testNamedMatch(id, userId: 'user-$id', name: 'Name $id');
+      return base.copyWith(
+        matchedUser: base.matchedUser.copyWith(
+          instagramId: instagram,
+          snapchatId: snap,
+          shareCode: 'code$id',
+        ),
+      );
+    }
+
+    await pumpMatches(
+      tester,
+      const Size(393, 852),
+      matches: [
+        match('1', snap: 'only.ghost'),
+        match('2', instagram: 'snapper'),
+        match('3', instagram: 'both.ig', snap: 'both.ghost'),
+        match('4'),
+      ],
+    );
+    expect(find.text('snap: only.ghost'), findsOneWidget);
+    // A name that merely contains "snap" is still an Instagram account.
+    expect(find.text('ig: snapper'), findsOneWidget);
+    expect(find.text('ig: both.ig'), findsOneWidget);
+    expect(find.text('@code4'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('tints an anonymous row purple and shows no name', (
+    tester,
+  ) async {
+    await pumpMatches(
+      tester,
+      const Size(393, 852),
+      matches: [testAnonymousMatch('a1')],
+      settle: false,
+    );
+    final colors = [
+      for (final cover in tester.widgetList<AnimatedSpoiler>(
+        find.byType(AnimatedSpoiler),
+      ))
+        cover.particleColor,
+    ];
+    expect(colors, const [Color(0xFF8A6CF0), Color(0xFFA78BFA)]);
+    final avatar =
+        tester
+                .widget<Container>(find.byKey(const Key('match-avatar')))
+                .decoration!
+            as BoxDecoration;
+    expect(avatar.color, const Color(0xFFE9E3FF));
+    expect(find.textContaining('Anonymous'), findsNothing);
+    expect(find.textContaining('@'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets('shows the empty page after the last match is closed', (
     tester,

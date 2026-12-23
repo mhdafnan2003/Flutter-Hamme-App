@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hamme_app/core/utils/social_launcher.dart';
 import 'package:hamme_app/core/widgets/animated_spoiler.dart';
 import 'package:hamme_app/models/match_record.dart';
 import 'package:hamme_app/providers/interaction_providers.dart';
@@ -182,6 +183,12 @@ class _MatchesScreenState extends ConsumerState<MatchesScreen> {
   }
 }
 
+// Purple look of an anonymous row. Change the shades here only.
+const _anonymousAvatarColor = Color(0xFFE9E3FF);
+const _anonymousSilhouetteColor = Color(0xFFB9A6F5);
+const _anonymousNameColor = Color(0xFF8A6CF0);
+const _anonymousAccountColor = Color(0xFFA78BFA);
+
 class _MatchTile extends StatelessWidget {
   const _MatchTile({
     required this.match,
@@ -209,12 +216,11 @@ class _MatchTile extends StatelessWidget {
     final user = match.matchedUser;
     final isAnonymous = match.anonymous;
     final name = user.name.trim().isNotEmpty ? user.name.trim() : 'Someone';
-    final handle =
-        user.instagramId.isNotEmpty ? user.instagramId : '@${user.shareCode}';
-
-    final isSnap =
-        handle.toLowerCase().contains('snap') || user.id.contains('snap');
-    final platformLabel = isSnap ? 'snap' : 'ig';
+    final account = switch (SocialAccounts.of(user).preferred) {
+      SocialPlatform.instagram => 'ig: ${user.instagramId.trim()}',
+      SocialPlatform.snapchat => 'snap: ${user.snapchatId.trim()}',
+      null => '@${user.shareCode}',
+    };
 
     return GestureDetector(
       onTap: () => _openMatchDetails(context),
@@ -226,9 +232,10 @@ class _MatchTile extends StatelessWidget {
             key: const Key('match-avatar'),
             width: 52,
             height: 52,
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: Color(0xFFE5E5EA),
+              color:
+                  isAnonymous ? _anonymousAvatarColor : const Color(0xFFE5E5EA),
             ),
             clipBehavior: Clip.antiAlias,
             child:
@@ -241,7 +248,7 @@ class _MatchTile extends StatelessWidget {
                       child: const Icon(
                         CupertinoIcons.person_fill,
                         size: 42,
-                        color: Color(0xFFB8B8B8),
+                        color: _anonymousSilhouetteColor,
                       ),
                     )
                     : user.avatarUrl != null && user.avatarUrl!.isNotEmpty
@@ -269,13 +276,13 @@ class _MatchTile extends StatelessWidget {
                   const AnimatedSpoiler(
                     width: 132,
                     height: 20,
-                    particleColor: Color(0xFF8B8B92),
+                    particleColor: _anonymousNameColor,
                   ),
                   const SizedBox(height: 5),
                   const AnimatedSpoiler(
                     width: 96,
                     height: 14,
-                    particleColor: Color(0xFFA0A0A8),
+                    particleColor: _anonymousAccountColor,
                     semanticLabel: 'Hidden anonymous social profile',
                   ),
                 ] else ...[
@@ -291,7 +298,7 @@ class _MatchTile extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    '$platformLabel: $handle',
+                    account,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
