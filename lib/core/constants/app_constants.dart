@@ -19,7 +19,7 @@ const String kPrivacyPolicyUrl = 'https://www.hamme.app/privacy-policy';
 const String kSafetyResourcesUrl = 'https://www.hamme.app/support';
 
 /// Hamme's Instagram profile, opened by "Follow us on instagram" on the
-/// Profile page. PLACEHOLDER until the real account exists: replace it then.
+/// Profile page until an owner sets another one in the admin panel (Settings).
 const String kHammeInstagramUrl = 'https://www.instagram.com/hamme.app/';
 const String kCommunityGuidelinesUrl =
     'https://www.hamme.app/community-guidelines';

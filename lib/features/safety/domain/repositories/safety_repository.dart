@@ -18,6 +18,9 @@ abstract interface class SafetyRepository {
   /// Removes a received vote from the user's feeds without reporting it.
   Future<void> hideInteraction(String interactionId);
 
+  /// Removes a match from the user's own match list only.
+  Future<void> hideMatch(String matchId);
+
   /// Blocks whoever sent a vote the user received, without reporting it, and
   /// hides the vote. Works for anonymous voters without revealing them.
   /// Returns false when there was nobody the server could block.

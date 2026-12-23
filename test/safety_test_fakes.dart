@@ -112,6 +112,9 @@ class FakeSafetyRepository implements SafetyRepository {
       _call('hide:$interactionId');
 
   @override
+  Future<void> hideMatch(String matchId) => _call('hideMatch:$matchId');
+
+  @override
   Future<bool> blockInteractionSender(String interactionId) async {
     await _call('blockInteractionSender:$interactionId');
     return canBlock;

@@ -29,6 +29,10 @@ class SafetyRepositoryImpl implements SafetyRepository {
       _remoteDataSource.hideInteraction(interactionId);
 
   @override
+  Future<void> hideMatch(String matchId) =>
+      _remoteDataSource.hideMatch(matchId);
+
+  @override
   Future<bool> blockInteractionSender(String interactionId) =>
       _remoteDataSource.blockInteractionSender(interactionId);
 

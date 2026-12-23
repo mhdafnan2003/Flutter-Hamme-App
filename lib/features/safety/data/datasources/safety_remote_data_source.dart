@@ -29,6 +29,13 @@ class SafetyRemoteDataSource {
     );
   }
 
+  Future<void> hideMatch(String matchId) async {
+    await _apiService.post(
+      '/interactions/matches/${_segment(matchId)}/hide',
+      authenticated: true,
+    );
+  }
+
   Future<bool> blockInteractionSender(String interactionId) async {
     final response = await _apiService.post(
       '/interactions/${_segment(interactionId)}/block',

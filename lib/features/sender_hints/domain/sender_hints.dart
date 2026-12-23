@@ -77,6 +77,7 @@ class SenderPhoneHints {
 class SenderLocationHints {
   const SenderLocationHints({
     this.city,
+    this.regionName,
     this.countryName,
     this.latitude,
     this.longitude,
@@ -84,6 +85,9 @@ class SenderLocationHints {
   });
 
   final String? city;
+
+  /// State or province, e.g. "Kerala".
+  final String? regionName;
   final String? countryName;
 
   /// Rounded by the backend to about 0.05° (~5 km). Both or neither are set.
@@ -95,9 +99,9 @@ class SenderLocationHints {
 
   bool get hasCoordinates => latitude != null && longitude != null;
 
-  /// "Perambra, India", "Perambra", or "India".
+  /// "Perambra, Kerala, India", without the parts that are unknown or repeated.
   String? get label {
-    final parts = [city, countryName].whereType<String>().toList();
+    final parts = {city, regionName, countryName}.whereType<String>();
     return parts.isEmpty ? null : parts.join(', ');
   }
 
@@ -107,6 +111,7 @@ class SenderLocationHints {
     final hasBoth = latitude != null && longitude != null;
     return SenderLocationHints(
       city: _text(json['city']),
+      regionName: _text(json['regionName']),
       countryName: _text(json['countryName']),
       latitude: hasBoth ? latitude : null,
       longitude: hasBoth ? longitude : null,

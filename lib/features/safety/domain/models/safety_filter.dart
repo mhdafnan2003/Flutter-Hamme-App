@@ -4,6 +4,11 @@ import '../../../../models/interaction_record.dart';
 import '../../../../models/match_record.dart';
 import 'safety_target.dart';
 
+/// Identifies [match] as it is now: matching with the same person again keeps
+/// the id but changes the time, and must show up again.
+String removedMatchKey(MatchRecord match) =>
+    '${match.id}@${match.createdAt.millisecondsSinceEpoch}';
+
 /// Votes, matches and people the user hid, reported or blocked on this device.
 ///
 /// Applied on top of the server feeds so an item disappears from Play, Inbox
@@ -31,7 +36,10 @@ class SafetyFilter {
   }
 
   bool allowsMatch(MatchRecord match) {
-    if (hiddenMatchIds.contains(match.id)) return false;
+    if (hiddenMatchIds.contains(match.id) ||
+        hiddenMatchIds.contains(removedMatchKey(match))) {
+      return false;
+    }
     if (match.anonymous) {
       return !hiddenInteractionIds.contains(anonymousMatchInteractionId(match));
     }

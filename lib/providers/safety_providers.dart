@@ -7,8 +7,10 @@ import '../features/safety/data/repositories/safety_repository_impl.dart';
 import '../features/safety/domain/models/blocked_users.dart';
 import '../features/safety/domain/models/report_reason.dart';
 import '../features/safety/domain/models/report_result.dart';
+import '../features/safety/domain/models/safety_filter.dart';
 import '../features/safety/domain/models/safety_target.dart';
 import '../features/safety/domain/repositories/safety_repository.dart';
+import '../models/match_record.dart';
 import 'api_providers.dart';
 import 'interaction_providers.dart';
 
@@ -60,6 +62,17 @@ class SafetyController extends Notifier<void> {
     await _removeOptimistically([
       () => _filter.hideInteraction(interactionId),
     ], () => _repository.hideInteraction(interactionId));
+  }
+
+  /// Removes a match from the user's own list. The other person keeps theirs.
+  Future<void> hideMatch(MatchRecord match) async {
+    try {
+      await _removeOptimistically([
+        () => _filter.hideMatch(removedMatchKey(match)),
+      ], () => _repository.hideMatch(match.id));
+    } on SafetyTargetGoneException {
+      // Already gone, which is what the user asked for.
+    }
   }
 
   /// Reports a vote (through the vote, so anonymous votes work too) or a named

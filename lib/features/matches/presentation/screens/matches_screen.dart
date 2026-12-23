@@ -9,8 +9,10 @@ import 'package:hamme_app/core/widgets/animated_spoiler.dart';
 import 'package:hamme_app/models/match_record.dart';
 import 'package:hamme_app/providers/interaction_providers.dart';
 import 'package:hamme_app/providers/onboarding_providers.dart';
+import 'package:hamme_app/providers/safety_providers.dart';
 import 'package:hamme_app/utils/constants/colors.dart';
 import 'package:hamme_app/utils/constants/fonts.dart';
+import 'package:hamme_app/utils/popups/app_snack_bar.dart';
 import 'package:hamme_app/features/shared/presentation/widgets/get_new_reactions_button.dart';
 import 'package:hamme_app/features/shared/presentation/widgets/hamme_top_bar.dart';
 
@@ -24,8 +26,6 @@ class MatchesScreen extends ConsumerStatefulWidget {
 }
 
 class _MatchesScreenState extends ConsumerState<MatchesScreen> {
-  final Set<String> _dismissedIds = {};
-
   @override
   void initState() {
     super.initState();
@@ -40,10 +40,18 @@ class _MatchesScreenState extends ConsumerState<MatchesScreen> {
     }
   }
 
-  void _dismissMatch(String matchId) {
-    setState(() {
-      _dismissedIds.add(matchId);
-    });
+  // Leaves the list at once and comes back if the server can't be reached.
+  Future<void> _removeMatch(MatchRecord match) async {
+    try {
+      await ref.read(safetyControllerProvider.notifier).hideMatch(match);
+    } catch (_) {
+      if (!mounted) return;
+      AppSnackBar.show(
+        context,
+        "Couldn't remove this match. Please try again.",
+        type: AppSnackBarType.error,
+      );
+    }
   }
 
   @override
@@ -52,9 +60,7 @@ class _MatchesScreenState extends ConsumerState<MatchesScreen> {
     final matches = ref.watch(visibleMatchesProvider);
     final currentUserImageUrl =
         ref.watch(onboardingDraftProvider).value?.profileImageUrl;
-    final isEmpty =
-        matches.hasValue &&
-        matches.requireValue.every((m) => _dismissedIds.contains(m.id));
+    final isEmpty = matches.hasValue && matches.requireValue.isEmpty;
 
     return PopScope(
       canPop: false,
@@ -112,21 +118,17 @@ class _MatchesScreenState extends ConsumerState<MatchesScreen> {
               Expanded(
                 child: matches.when(
                   data: (items) {
-                    final visibleItems =
-                        items
-                            .where((m) => !_dismissedIds.contains(m.id))
-                            .toList();
-                    if (visibleItems.isEmpty) return const _EmptyMatchesView();
+                    if (items.isEmpty) return const _EmptyMatchesView();
                     return ListView.separated(
                       padding: const EdgeInsets.fromLTRB(24, 24, 24, 10),
-                      itemCount: visibleItems.length,
+                      itemCount: items.length,
                       separatorBuilder: (_, __) => const SizedBox(height: 18),
                       itemBuilder: (_, index) {
-                        final match = visibleItems[index];
+                        final match = items[index];
                         return _MatchTile(
                           match: match,
                           currentUserImageUrl: currentUserImageUrl,
-                          onDismiss: () => _dismissMatch(match.id),
+                          onDismiss: () => _removeMatch(match),
                         );
                       },
                     );

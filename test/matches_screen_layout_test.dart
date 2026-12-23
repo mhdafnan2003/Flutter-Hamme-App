@@ -7,7 +7,6 @@ import 'package:hamme_app/core/widgets/anonymous_photo.dart';
 import 'package:hamme_app/features/matches/presentation/screens/matches_screen.dart';
 import 'package:hamme_app/features/shared/presentation/widgets/get_new_reactions_button.dart';
 import 'package:hamme_app/models/match_record.dart';
-import 'package:hamme_app/providers/interaction_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'safety_test_fakes.dart';
@@ -22,6 +21,7 @@ void main() {
     List<MatchRecord> matches = const [],
     double textScale = 1,
     bool settle = true,
+    FakeSafetyRepository? repository,
   }) async {
     await tester.runAsync(() async {
       await (FontLoader('Nunito')..addFont(
@@ -37,7 +37,10 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          visibleMatchesProvider.overrideWith((ref) => AsyncData(matches)),
+          ...testSafetyOverrides(
+            repository: repository ?? FakeSafetyRepository(),
+            matches: matches,
+          ),
         ],
         child: MaterialApp(
           builder:
@@ -198,6 +201,32 @@ void main() {
     expect(find.textContaining('@'), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a removed match is gone for good, and back if saving failed', (
+    tester,
+  ) async {
+    final repository = FakeSafetyRepository()..error = Exception('offline');
+    await pumpMatches(
+      tester,
+      const Size(393, 852),
+      matches: [testNamedMatch('match-1', userId: 'user-1', name: 'Christina')],
+      repository: repository,
+    );
+
+    await tester.tap(find.byKey(const Key('match-close')));
+    await tester.pumpAndSettle();
+    expect(find.text('Christina'), findsOneWidget);
+    expect(
+      find.text("Couldn't remove this match. Please try again."),
+      findsOneWidget,
+    );
+
+    repository.error = null;
+    await tester.tap(find.byKey(const Key('match-close')));
+    await tester.pumpAndSettle();
+    expect(find.text('Christina'), findsNothing);
+    expect(repository.calls, ['hideMatch:match-1', 'hideMatch:match-1']);
   });
 
   testWidgets('shows the empty page after the last match is closed', (

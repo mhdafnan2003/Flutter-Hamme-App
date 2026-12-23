@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/constants/community_rules.dart';
 import '../../../../core/utils/link_launcher.dart';
+import '../../../../providers/app_links_provider.dart';
 import '../../../../providers/auth_providers.dart';
 import '../../../../providers/onboarding_providers.dart';
 import '../../../../routes/route_paths.dart';
@@ -385,12 +386,14 @@ class _PhotoPlaceholder extends StatelessWidget {
   }
 }
 
-/// Opens Hamme's Instagram ([kHammeInstagramUrl]) in the app or browser.
-class _FollowOnInstagramButton extends StatelessWidget {
+/// Opens Hamme's Instagram ([hammeInstagramUrlProvider]) in the app or browser.
+class _FollowOnInstagramButton extends ConsumerWidget {
   const _FollowOnInstagramButton();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final instagramUrl =
+        ref.watch(hammeInstagramUrlProvider).valueOrNull ?? kHammeInstagramUrl;
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48, maxWidth: 298),
       child: DecoratedBox(
@@ -404,7 +407,7 @@ class _FollowOnInstagramButton extends StatelessWidget {
           type: MaterialType.transparency,
           child: InkWell(
             borderRadius: BorderRadius.circular(24),
-            onTap: () => openExternalLink(context, kHammeInstagramUrl),
+            onTap: () => openExternalLink(context, instagramUrl),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
               child: Row(
