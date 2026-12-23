@@ -47,8 +47,8 @@ body {
 }
 
 .share-reveal-screen {
-  padding-top: clamp(24px, calc(25dvh - 110px), 90px);
-  padding-bottom: 35px;
+  padding-top: clamp(24px, calc(25dvh - 120px), 90px);
+  padding-bottom: 30px;
 }
 
 .share-reveal-screen > footer {

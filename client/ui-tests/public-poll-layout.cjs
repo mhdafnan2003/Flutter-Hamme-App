@@ -5,6 +5,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
 const origin = process.env.UI_TEST_ORIGIN || 'http://127.0.0.1:5173';
 const screenshotDir = process.env.UI_SCREENSHOT_DIR;
+// Keep in step with revealCountdownSeconds in src/App.jsx.
+const revealCountdownSeconds = 60;
 
 (async () => {
   const browser = await chromium.launch({ headless: true, channel: 'chrome' });
@@ -42,6 +44,10 @@ const screenshotDir = process.env.UI_SCREENSHOT_DIR;
       await page.getByRole('button', { name: /Friend$/ }).click();
       const reveal = page.getByRole('button', { name: 'Reveal' });
       await reveal.waitFor();
+      const secondsShown = async () => parseInt(await page.getByText(/^\d\ds$/).textContent(), 10);
+      const started = await secondsShown();
+      assert(started <= revealCountdownSeconds && started > revealCountdownSeconds - 5, 'Countdown starts at the full time');
+      assert.equal(await page.getByText('Your response was sent anonymously').count(), 0);
       await page.waitForFunction(() => [...document.images].every(image => image.complete && image.naturalWidth > 0));
       const geometry = await reveal.evaluate(button => {
         const r = button.getBoundingClientRect();
@@ -61,10 +67,10 @@ const screenshotDir = process.env.UI_SCREENSHOT_DIR;
       assert(Math.abs(geometry.labelCenter - (geometry.button.x + geometry.button.width / 2 - 10)) < 1);
       assert(Math.abs(geometry.arrowRight - (geometry.button.x + geometry.button.width - 24)) < 1);
       assert(geometry.shadow.includes('6px'), 'Raised base remains outside the glaze clipping box');
-      const friends = await page.locator('.friends-playing').boundingBox();
-      assert(friends.y >= geometry.button.y + geometry.button.height + 20, 'Extra footer clears the raised CTA');
+      const brand = await page.locator('footer h1').boundingBox();
+      assert(brand.y >= geometry.button.y + geometry.button.height + 20, 'Footer clears the raised CTA');
       if (width === 360 && height === 800) {
-        assert.equal(geometry.button.y, 416);
+        assert.equal(geometry.button.y, 423);
         assert.equal(geometry.button.width, 328);
         assert.equal(geometry.button.height, 56);
       }
@@ -72,7 +78,7 @@ const screenshotDir = process.env.UI_SCREENSHOT_DIR;
       if (screenshotDir) await page.screenshot({ path: `${screenshotDir}/reveal-${screenshotName}.png`, fullPage: true });
       await reveal.scrollIntoViewIfNeeded();
       assert(await reveal.isVisible());
-      await page.clock.runFor(31000);
+      await page.clock.runFor((revealCountdownSeconds + 1) * 1000);
       assert(await reveal.isDisabled(), 'Expiration keeps Reveal disabled');
       const expiredLabel = page.getByText('LINK EXPIRED', { exact: true });
       assert(await expiredLabel.isVisible());

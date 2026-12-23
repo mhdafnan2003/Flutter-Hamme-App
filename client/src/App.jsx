@@ -13,7 +13,10 @@ const votedCodesKey = 'hamme_voted_codes';
 const voteCooldownMs = 24 * 60 * 60 * 1000;
 const pendingTtlSeconds = Math.max(30, Number(import.meta.env.VITE_PENDING_TTL_SECONDS) || 180);
 const pendingTtlMs = pendingTtlSeconds * 1000;
-const displayTtlSeconds = Math.min(30, pendingTtlSeconds);
+// Seconds the "Sent!" page counts down before Reveal stops. Display only: the
+// server keeps the vote longer (pendingTtlSeconds).
+const revealCountdownSeconds = 60;
+const displayTtlSeconds = Math.min(revealCountdownSeconds, pendingTtlSeconds);
 const currentPath = window.location.pathname.replace(/\/+$/, '') || '/';
 const isPrivacyPolicyRoute = currentPath === '/privacy-policy';
 // Superseded privacy policy, kept at a stable URL for reference.
@@ -521,7 +524,11 @@ function ShareFlowApp() {
 
         <footer className="mt-auto flex flex-col items-center">
           <h1 className="m-0 leading-none">
-            <img src="/weblogohome.png" alt="Hamme" width={97} height={33} className="h-[33px] w-[97px] object-contain" />
+            {isSent ? (
+              <span className="block text-[24px] font-extrabold leading-[33px]">Hamme</span>
+            ) : (
+              <img src="/weblogohome.png" alt="Hamme" width={97} height={33} className="h-[33px] w-[97px] object-contain" />
+            )}
           </h1>
           <p className="poll-tagline text-[12px] font-extrabold leading-[15px]">play games &amp; meet people</p>
           <SiteLinks className="mt-6" legalOnly={isQuestion} />
@@ -1730,8 +1737,8 @@ function RevealScreen({
   // then rejected (e.g. 403 VOTE_BLOCKED) this screen unmounts; don't carry on
   // to the app store for a vote that was never recorded.
   useEffect(() => () => clearTimeout(storeRedirectTimer.current), []);
-  // Display-only countdown: show 30s even though the real TTL (VITE_PENDING_TTL_SECONDS)
-  // is longer. When the displayed countdown hits 0 the screen behaves as expired.
+  // Display-only countdown: show displayTtlSeconds even though the real TTL
+  // (VITE_PENDING_TTL_SECONDS) is longer. When the displayed countdown hits 0 the screen behaves as expired.
   const displaySeconds = Math.max(secondsLeft - (pendingTtlSeconds - displayTtlSeconds), 0);
   const isExpired = isLinkExpired || displaySeconds === 0;
 
@@ -1804,10 +1811,11 @@ function RevealScreen({
         Sent!
       </div>
 
-      <div className="mt-[18px] text-[11px] font-medium leading-[15px] text-white/70">
-        {isMatch ? "It's a match!" : 'Your response was sent anonymously'}
+      {/* Always takes its line, so a match arriving late doesn't move the page. */}
+      <div className="mt-[18px] h-[15px] text-[11px] font-medium leading-[15px] text-white/70">
+        {isMatch ? "It's a match!" : null}
       </div>
-      <div className="mt-[38px] flex h-[40px] items-center justify-center text-[14px] font-semibold leading-[40px] text-[#d7d7d7]">Now the question is -</div>
+      <div className="mt-[40px] flex h-[40px] items-center justify-center text-[14px] font-semibold leading-[40px] text-[#d7d7d7]">Now the question is -</div>
       <h1 className="mx-auto mt-[-6px] max-w-[296px] text-[32px] font-extrabold leading-[44px]">
         <span className="block">What does</span>
         <span className="flex min-h-[44px] items-center justify-center gap-2">
@@ -1819,7 +1827,7 @@ function RevealScreen({
         <span className="block">think of you?</span>
       </h1>
 
-      <div className="mt-[16px] px-4">
+      <div className="mt-[31px] px-4">
         <div className="flex h-[44px] items-center justify-between font-extrabold leading-[44px] text-white/60">
           <span className={`text-[10px] ${isExpired ? 'text-[#ff5757]' : ''}`}>{isExpired ? 'LINK EXPIRED' : 'LINK EXPIRES IN'}</span>
           <span className={`text-[12px] ${isExpired ? 'text-[#ff5757]' : displaySeconds <= 20 ? 'text-[#ff4545]' : 'text-white'}`}>{String(displaySeconds).padStart(2, '0')}s</span>
