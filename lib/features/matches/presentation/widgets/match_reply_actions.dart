@@ -111,6 +111,8 @@ class _MatchReplyActionsState extends State<MatchReplyActions> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.black,
                 foregroundColor: Colors.white,
+                // The app theme would add a thin blue line around the button.
+                side: BorderSide.none,
                 padding: EdgeInsets.zero,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(22),

@@ -143,6 +143,16 @@ void main() {
     // 40 px below the card's outer border.
     expect(button.top - card.bottom, closeTo(48, 0.1));
     expect(button.size, const Size(329, 62));
+    final style =
+        tester
+            .widget<ButtonStyleButton>(
+              find.descendant(
+                of: find.byKey(const Key('match-reply-button')),
+                matching: find.bySubtype<ButtonStyleButton>(),
+              ),
+            )
+            .style!;
+    expect(style.side?.resolve({}), BorderSide.none);
   });
 
   testWidgets('Reply opens the right account', (tester) async {
