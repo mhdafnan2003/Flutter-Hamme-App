@@ -26,8 +26,16 @@ class _PlayCooldownViewState extends State<PlayCooldownView> {
   // content begins at y=103, leaving 104 px above the avatar.
   static const double _topSpacing = 104;
 
+  // At zero the server may still report the limit (the device clock runs ahead
+  // of the server's reset time). Ask again quickly at first, then slowly for as
+  // long as this view is shown.
+  static const _quickRetryGap = Duration(seconds: 10);
+  static const _slowRetryGap = Duration(seconds: 30);
+  static const _quickRetries = 6;
+
   late final Timer _tickTimer;
   Timer? _retryTimer;
+  int _retries = 0;
   late Duration _remaining;
   late final Duration _initialRemaining;
 
@@ -44,21 +52,24 @@ class _PlayCooldownViewState extends State<PlayCooldownView> {
         setState(() => _remaining = Duration.zero);
         _tickTimer.cancel();
         widget.onCooldownEnd();
-        // Still on screen after that means the server still reports the limit
-        // (the device clock runs ahead of the server's reset time), so ask
-        // again a few times.
-        _retryTimer = Timer.periodic(const Duration(seconds: 10), (timer) {
-          if (!mounted || timer.tick > 6) {
-            timer.cancel();
-            return;
-          }
-          widget.onCooldownEnd();
-        });
+        _scheduleRetry();
         return;
       }
 
       setState(() => _remaining = updated);
     });
+  }
+
+  void _scheduleRetry() {
+    _retryTimer = Timer(
+      _retries < _quickRetries ? _quickRetryGap : _slowRetryGap,
+      () {
+        if (!mounted) return;
+        setState(() => _retries++);
+        widget.onCooldownEnd();
+        _scheduleRetry();
+      },
+    );
   }
 
   Duration _computeRemaining() {
@@ -148,6 +159,22 @@ class _PlayCooldownViewState extends State<PlayCooldownView> {
                     color: Color(0xFF6E6E6E),
                   ),
                 ),
+                if (_retries > 0) ...[
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: widget.onCooldownEnd,
+                    style: TextButton.styleFrom(
+                      foregroundColor: const Color(0xFFA765FF),
+                      minimumSize: const Size(48, 48),
+                      textStyle: const TextStyle(
+                        fontFamily: TFonts.nunito,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
+                      ),
+                    ),
+                    child: const Text('Try again'),
+                  ),
+                ],
                 const SizedBox(height: 24),
                 const _OrDivider(),
                 const SizedBox(height: 24),

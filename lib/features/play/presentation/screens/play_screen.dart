@@ -510,8 +510,8 @@ class _PlayScreenState extends ConsumerState<PlayScreen>
 
   void _onCooldownEnd() {
     _refresh(playLimitStatusProvider, minGap: Duration.zero);
-    // The cooldown view retries every 10 s while the server still reports the
-    // limit; the queue only needs one refresh for that.
+    // The cooldown view keeps retrying while the server still reports the limit;
+    // the queue only needs a refresh now and then for that.
     _refreshQueue(minGap: const Duration(seconds: 60));
   }
 
