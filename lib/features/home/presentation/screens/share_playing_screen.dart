@@ -35,9 +35,11 @@ class SharePlayingScreen extends ConsumerStatefulWidget {
     try {
       final draft =
           ref.read(onboardingDraftProvider).value ?? const OnboardingDraft();
-      // Instagram and Snapchat share the same artwork: both leave a place
-      // for the user to add the link sticker.
-      final imageBytes = await _captureStoryFromHiddenOverlay(context, draft);
+      final imageBytes = await _captureStoryFromHiddenOverlay(
+        context,
+        draft,
+        platform,
+      );
 
       final timestamp = DateTime.now().millisecondsSinceEpoch;
       final tempDirectory = await getTemporaryDirectory();
@@ -123,6 +125,7 @@ class SharePlayingScreen extends ConsumerStatefulWidget {
 Future<Uint8List> _captureStoryFromHiddenOverlay(
   BuildContext context,
   OnboardingDraft draft,
+  String? platform,
 ) async {
   final boundaryKey = GlobalKey();
   final exportRootKey = GlobalKey();
@@ -138,7 +141,11 @@ Future<Uint8List> _captureStoryFromHiddenOverlay(
             child: SizedBox(
               width: StoryExportWidget.canvasSize.width,
               height: StoryExportWidget.canvasSize.height,
-              child: StoryExportWidget(key: exportRootKey, draft: draft),
+              child: StoryExportWidget(
+                key: exportRootKey,
+                draft: draft,
+                platform: platform,
+              ),
             ),
           ),
         ),
@@ -211,7 +218,23 @@ class StoryExportWidget extends StatelessWidget {
   /// The DP to draw; defaults to the draft's uploaded photo.
   final ImageProvider? profileImage;
 
-  const StoryExportWidget({super.key, required this.draft, this.profileImage});
+  /// 'snapchat', or Instagram for anything else, like [SharePlayingScreen].
+  final String? platform;
+
+  const StoryExportWidget({
+    super.key,
+    required this.draft,
+    this.profileImage,
+    this.platform,
+  });
+
+  /// Text in the dashed box where the user puts the link sticker; null leaves
+  /// the box empty.
+  static String? stickerText(String? platform) =>
+      platform == 'snapchat' ? null : 'PLACE LINK\nSTICKER HERE';
+
+  /// Outline of the "Hamme" name.
+  static const Color nameOutlineColor = Color(0xFF000000);
 
   static ImageProvider? _draftPhoto(OnboardingDraft draft) {
     final url = draft.profileImageUrl;
@@ -291,7 +314,11 @@ class StoryExportWidget extends StatelessWidget {
                   fit: BoxFit.contain,
                   child: SizedBox.fromSize(
                     size: designSize,
-                    child: _StoryContent(name: name, photo: photo),
+                    child: _StoryContent(
+                      name: name,
+                      photo: photo,
+                      stickerText: stickerText(platform),
+                    ),
                   ),
                 ),
               ),
@@ -327,9 +354,20 @@ class _StoryFallbackBackground extends StatelessWidget {
 class _StoryContent extends StatelessWidget {
   final String name;
   final ImageProvider? photo;
-  const _StoryContent({required this.name, required this.photo});
+  final String? stickerText;
+  const _StoryContent({
+    required this.name,
+    required this.photo,
+    required this.stickerText,
+  });
 
   static const double _frameWidth = 393;
+  static const TextStyle _nameStyle = TextStyle(
+    fontFamily: TFonts.nunito,
+    fontWeight: FontWeight.w800,
+    fontSize: 24,
+    height: 33 / 24,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -341,34 +379,12 @@ class _StoryContent extends StatelessWidget {
           top: 186,
           child: _StoryProfileCard(name: name, photo: photo),
         ),
+        const Positioned(left: 104, top: 474, child: _StoryAnonymousBubble()),
         Positioned(
-          left: 0,
-          right: 0,
-          top: 430,
-          height: 19,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 2, bottom: 1),
-                child: Image.asset(TImages.emojiMonkey, width: 16, height: 16),
-              ),
-              const SizedBox(width: 4),
-              const Text(
-                'send anonymously',
-                style: TextStyle(
-                  fontFamily: TFonts.nunito,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 14,
-                  height: 19 / 14,
-                  color: Colors.white,
-                ),
-              ),
-            ],
-          ),
+          left: 122,
+          top: 525,
+          child: _StoryLinkPlaceholder(text: stickerText),
         ),
-        const Positioned(left: 134, top: 474, child: _StoryTapToPlay()),
-        const Positioned(left: 122, top: 525, child: _StoryLinkPlaceholder()),
         Positioned(
           left: 113,
           top: 581,
@@ -380,20 +396,26 @@ class _StoryContent extends StatelessWidget {
             fit: BoxFit.fill,
           ),
         ),
-        const Positioned(
+        // Same outlined name as in InboxShareExportWidget.
+        Positioned(
           left: 0,
           width: _frameWidth,
           top: 687,
-          child: Text(
-            'Hamme',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: TFonts.nunito,
-              fontWeight: FontWeight.w800,
-              fontSize: 24,
-              height: 33 / 24,
-              color: Colors.white,
-            ),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Text(
+                'Hamme',
+                style: _nameStyle.copyWith(
+                  foreground:
+                      Paint()
+                        ..style = PaintingStyle.stroke
+                        ..strokeWidth = 8
+                        ..color = StoryExportWidget.nameOutlineColor,
+                ),
+              ),
+              Text('Hamme', style: _nameStyle.copyWith(color: Colors.white)),
+            ],
           ),
         ),
         const Positioned(
@@ -528,41 +550,47 @@ class _StoryProfileCard extends StatelessWidget {
   }
 }
 
-class _StoryTapToPlay extends StatelessWidget {
-  const _StoryTapToPlay();
+class _StoryAnonymousBubble extends StatelessWidget {
+  const _StoryAnonymousBubble();
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 118,
+      width: 185,
       height: 49.8359,
       child: Stack(
         children: [
           const Positioned(
-            left: 42,
+            left: 68,
             top: 29.6963,
-            width: 33.7974,
+            width: 49,
             height: 20.1396,
             child: CustomPaint(painter: _DownTrianglePainter()),
           ),
           Container(
-            width: 118,
+            width: 185,
             height: 35.7167,
-            alignment: Alignment.center,
             decoration: BoxDecoration(
               color: Colors.black,
               borderRadius: BorderRadius.circular(14),
             ),
-            child: const Text(
-              'Tap to play',
-              style: TextStyle(
-                fontFamily: TFonts.schibstedGrotesk,
-                fontWeight: FontWeight.w800,
-                fontSize: 16,
-                height: 20 / 16,
-                letterSpacing: -0.96,
-                color: Colors.white,
-              ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Image.asset(TImages.emojiMonkey, width: 20, height: 20),
+                const SizedBox(width: 3),
+                const Text(
+                  'Send anonymously',
+                  style: TextStyle(
+                    fontFamily: TFonts.schibstedGrotesk,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
+                    height: 20 / 16,
+                    letterSpacing: -0.96,
+                    color: Colors.white,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -590,10 +618,12 @@ class _DownTrianglePainter extends CustomPainter {
 }
 
 class _StoryLinkPlaceholder extends StatelessWidget {
-  const _StoryLinkPlaceholder();
+  final String? text;
+  const _StoryLinkPlaceholder({required this.text});
 
   @override
   Widget build(BuildContext context) {
+    final text = this.text;
     return Container(
       key: const Key('story-link-placeholder'),
       width: 149,
@@ -601,42 +631,90 @@ class _StoryLinkPlaceholder extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFD9D9D9), width: 3),
       ),
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          // Offsets are the design's, less the 3pt inner border.
-          Positioned(
-            left: 12.331 - 3,
-            top: 13 - 3,
-            width: 22.6069,
-            height: 26,
-            child: SvgPicture.asset(
-              StoryExportWidget.linkIconAsset,
-              fit: BoxFit.fill,
-            ),
-          ),
-          const Positioned(
-            left: 36 - 3,
-            top: 14 - 3,
-            width: 106,
-            child: Text(
-              'PLACE LINK\nSTICKER HERE',
-              maxLines: 2,
-              softWrap: false,
-              overflow: TextOverflow.visible,
-              style: TextStyle(
-                fontFamily: TFonts.nunito,
-                fontWeight: FontWeight.w900,
-                fontSize: 14,
-                height: 12 / 14,
-                color: Colors.black,
-              ),
-            ),
-          ),
-        ],
+      child: CustomPaint(
+        painter: const _DashedBorderPainter(),
+        child:
+            text == null
+                ? null
+                : Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned(
+                      left: 12.331,
+                      top: 13,
+                      width: 22.6069,
+                      height: 26,
+                      child: SvgPicture.asset(
+                        StoryExportWidget.linkIconAsset,
+                        fit: BoxFit.fill,
+                      ),
+                    ),
+                    Positioned(
+                      left: 36,
+                      top: 16,
+                      width: 106,
+                      child: Text(
+                        text,
+                        maxLines: 2,
+                        softWrap: false,
+                        overflow: TextOverflow.visible,
+                        style: const TextStyle(
+                          fontFamily: TFonts.nunito,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 14,
+                          height: 12 / 14,
+                          color: Colors.black,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
       ),
     );
   }
+}
+
+/// The design's grey 3pt border: 40 dashes of 6pt, with a gap in the middle of
+/// each side.
+class _DashedBorderPainter extends CustomPainter {
+  const _DashedBorderPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = (Offset.zero & size).deflate(1.5);
+    const radius = Radius.circular(10.5);
+    final path =
+        Path()
+          ..moveTo(rect.center.dx, rect.top)
+          ..lineTo(rect.right - radius.x, rect.top)
+          ..arcToPoint(Offset(rect.right, rect.top + radius.y), radius: radius)
+          ..lineTo(rect.right, rect.bottom - radius.y)
+          ..arcToPoint(
+            Offset(rect.right - radius.x, rect.bottom),
+            radius: radius,
+          )
+          ..lineTo(rect.left + radius.x, rect.bottom)
+          ..arcToPoint(
+            Offset(rect.left, rect.bottom - radius.y),
+            radius: radius,
+          )
+          ..lineTo(rect.left, rect.top + radius.y)
+          ..arcToPoint(Offset(rect.left + radius.x, rect.top), radius: radius)
+          ..close();
+    final paint =
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..color = const Color(0xFFD9D9D9);
+    final metric = path.computeMetrics().single;
+    final step = metric.length / 40;
+    for (var i = 0; i < 40; i++) {
+      final middle = (i + 0.5) * step;
+      canvas.drawPath(metric.extractPath(middle - 3, middle + 3), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

@@ -4,10 +4,12 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hamme_app/features/home/presentation/screens/share_playing_screen.dart';
 import 'package:hamme_app/providers/onboarding_providers.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 // Design "iPhone 16 - 206" is 393x852; the story canvas is 1080x1920, so the
 // design is scaled by 1920 / 852 and centred horizontally.
@@ -68,6 +70,30 @@ Future<void> _maybeWritePng(WidgetTester tester, GlobalKey key, String name) {
   });
 }
 
+/// The exported picture, as the share flow captures it.
+Future<(ui.Image, ByteData)> _export(WidgetTester tester, GlobalKey key) async {
+  final result = await tester.runAsync(() async {
+    final boundary =
+        key.currentContext!.findRenderObject() as RenderRepaintBoundary;
+    final image = await boundary.toImage();
+    return (image, (await image.toByteData())!);
+  });
+  addTearDown(result!.$1.dispose);
+  return result;
+}
+
+/// Counts the pixels of [color] (0xRRGGBB) in [rect] of an exported picture.
+int _count((ui.Image, ByteData) export, Rect rect, int color) {
+  final (image, bytes) = export;
+  var count = 0;
+  for (var y = rect.top.ceil(); y < rect.bottom.floor(); y++) {
+    for (var x = rect.left.ceil(); x < rect.right.floor(); x++) {
+      if (bytes.getUint32((y * image.width + x) * 4) >> 8 == color) count++;
+    }
+  }
+  return count;
+}
+
 void main() {
   testWidgets('story export follows the "iPhone 16 - 206" layout on 9:16', (
     tester,
@@ -116,10 +142,12 @@ void main() {
 
     expect(find.text('Sofia'), findsOneWidget);
     expect(find.text('What do you think of me?'), findsOneWidget);
-    expect(find.text('send anonymously'), findsOneWidget);
-    expect(find.text('Tap to play'), findsOneWidget);
+    expect(find.text('Send anonymously'), findsOneWidget);
+    expect(find.text('send anonymously'), findsNothing);
+    expect(find.text('Tap to play'), findsNothing);
     expect(find.text('PLACE LINK\nSTICKER HERE'), findsOneWidget);
-    expect(find.text('Hamme'), findsOneWidget);
+    // The black outline and the white name on top of it.
+    expect(find.text('Hamme'), findsNWidgets(2));
     expect(find.text('play games  &  meet people'), findsOneWidget);
 
     final sticker = tester.getRect(
@@ -131,8 +159,12 @@ void main() {
     expect(sticker.height, closeTo(52 * _scale, 0.5));
     expect(find.byType(SvgPicture), findsNWidgets(2));
     expect(
-      tester.getRect(find.text('Hamme')).top,
+      tester.getRect(find.text('Hamme').first).top,
       closeTo(_canvas(0, 687).dy, 0.5),
+    );
+    expect(
+      tester.getRect(find.text('Hamme').last),
+      tester.getRect(find.text('Hamme').first),
     );
     // Keep clear of the top and bottom edges, where the apps draw controls.
     expect(avatar.top, greaterThan(400));
@@ -171,5 +203,101 @@ void main() {
     expect(tester.takeException(), isNull);
     await _maybeWritePng(tester, key, 'story-fallback-1080');
     debugDisableShadows = oldShadows;
+  });
+
+  for (final photo in [true, false]) {
+    testWidgets('only the Instagram picture has the sticker text '
+        '(${photo ? 'with' : 'without'} a DP)', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1080, 1920);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+
+      for (final platform in ['instagram', 'snapchat']) {
+        final isInstagram = platform == 'instagram';
+        final key = GlobalKey();
+        final photoPath = Platform.environment['STORY_PHOTO'];
+        final photoBytes =
+            photoPath == null
+                ? null
+                : await tester.runAsync(() => File(photoPath).readAsBytes());
+        await _pumpStory(
+          tester,
+          key,
+          StoryExportWidget(
+            draft: const OnboardingDraft(name: 'Sofia'),
+            platform: platform,
+            profileImage:
+                !photo
+                    ? null
+                    : photoBytes != null
+                    ? MemoryImage(photoBytes)
+                    : const AssetImage('assets/images/logo.png'),
+          ),
+        );
+        expect(
+          find.text('PLACE LINK\nSTICKER HERE'),
+          isInstagram ? findsOneWidget : findsNothing,
+        );
+        expect(find.text('Send anonymously'), findsOneWidget);
+        expect(find.byKey(const Key('story-arrows')), findsOneWidget);
+
+        final export = await _export(tester, key);
+        expect(export.$1.width, 1080);
+        expect(export.$1.height, 1920);
+
+        final box = tester.getRect(
+          find.byKey(const Key('story-link-placeholder')),
+        );
+        // Grey dashes in both: a solid border would be over 5000 pixels.
+        expect(_count(export, box, 0xD9D9D9), inInclusiveRange(2000, 4500));
+        // Inside them, Snapchat's box is all white.
+        final inside = box.deflate(6 * _scale);
+        if (isInstagram) {
+          expect(_count(export, inside, 0x000000), greaterThan(1000));
+          expect(_count(export, inside, 0x00CAFF), greaterThan(500));
+        } else {
+          expect(
+            _count(export, inside, 0xFFFFFF),
+            (inside.right.floor() - inside.left.ceil()) *
+                (inside.bottom.floor() - inside.top.ceil()),
+          );
+        }
+
+        // White letters with a black outline around them.
+        final name = tester.getRect(find.text('Hamme').last);
+        expect(_count(export, name, 0x000000), greaterThan(3000));
+        expect(_count(export, name, 0xFFFFFF), greaterThan(1000));
+        expect(tester.takeException(), isNull);
+        await _maybeWritePng(
+          tester,
+          key,
+          'story-$platform-${photo ? 'photo' : 'fallback'}-1080',
+        );
+      }
+    });
+  }
+
+  testWidgets('sharing captures the picture of the chosen platform', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    for (final platform in ['instagram', 'snapchat']) {
+      await tester.pumpWidget(
+        ProviderScope(
+          key: ValueKey(platform),
+          child: MaterialApp(home: SharePlayingScreen(platform: platform)),
+        ),
+      );
+      // Loading the assets takes at most 5 seconds; then the picture appears.
+      final story = find.byType(StoryExportWidget);
+      for (var i = 0; i < 51 && story.evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(tester.widget<StoryExportWidget>(story).platform, platform);
+      // Leave before the capture, so nothing is shared.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+    }
   });
 }
