@@ -92,9 +92,10 @@ void main() {
           if (anonymous) {
             expect(find.text('Reply'), findsNothing);
             expect(find.text('sam'), findsNothing);
-            // Design l4nUs: only Reveal and the close X, no Continue.
+            // Design l4nUs: only Who sent this and the close X, no Continue.
             expect(find.text('Continue'), findsNothing);
-            expect(find.text('Reveal'), findsOneWidget);
+            expect(find.text('Who sent this'), findsOneWidget);
+            expect(find.text('Reveal'), findsNothing);
           }
         },
       );

@@ -28,20 +28,21 @@ Future<bool> openSenderHints(BuildContext context, MatchRecord match) async {
   return removed == true;
 }
 
-/// White "👀 Reveal" pill (design node l4nUs), shown on every match that came
+/// White "👀 Who sent this" pill (design node l4nUs), shown on every match that came
 /// from an anonymous web vote, Pro or not. Pair it with [openSenderHints].
 class RevealButton extends StatelessWidget {
   const RevealButton({super.key, required this.onPressed});
 
   final VoidCallback onPressed;
 
+  static const label = 'Who sent this';
   static const _shape = StadiumBorder();
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'Reveal',
+      label: label,
       excludeSemantics: true,
       child: Container(
         key: const Key('reveal-button'),
@@ -74,7 +75,7 @@ class RevealButton extends StatelessWidget {
                       ),
                       const SizedBox(width: 4),
                       const Text(
-                        'Reveal',
+                        label,
                         style: TextStyle(
                           fontFamily: TFonts.nunito,
                           fontSize: 24,

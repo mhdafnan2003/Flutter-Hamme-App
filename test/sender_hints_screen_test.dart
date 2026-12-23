@@ -78,6 +78,8 @@ void main() {
       () async => const SenderHints(available: true),
       pro: false,
     );
+    expect(find.text('Who sent this'), findsOneWidget);
+    expect(find.bySemanticsLabel('Who sent this'), findsOneWidget);
     await openHints(tester);
     expect(find.text('PRO PAGE'), findsOneWidget);
     expect(find.byType(SenderHintsScreen), findsNothing);
