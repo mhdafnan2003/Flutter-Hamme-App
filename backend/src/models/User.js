@@ -194,6 +194,8 @@ const userSchema = new mongoose.Schema(
     // when the last reminder was sent.
     reminderUtcOffsetMinutes: { type: Number, default: null, min: -720, max: 840 },
     lastReminderAt: { type: Date, default: null },
+    // Former link names; links shared before a name was shortened still open.
+    oldShareCodes: { type: [String], default: undefined, select: false },
     // "Pause my link" (Settings). While true the web poll link /u/<shareCode>
     // shows an expired page and takes no votes; in-app Play is not affected.
     linkPaused: { type: Boolean, default: false },
@@ -216,6 +218,7 @@ const userSchema = new mongoose.Schema(
         delete ret.refreshTokens;
         delete ret.blockedUsers;
         delete ret.blockedVoterSessions;
+        delete ret.oldShareCodes;
         delete ret.profileImageUrl;
         delete ret.proPurchaseToken;
         // Served by GET /profiles/me/notifications instead.
@@ -239,5 +242,6 @@ userSchema.index(
 // registerDeviceToken moves a push token off any other account by querying
 // this field; without an index that scanned the whole users collection.
 userSchema.index({ 'deviceTokens.token': 1 });
+userSchema.index({ oldShareCodes: 1 }, { sparse: true });
 
 module.exports = mongoose.model('User', userSchema);

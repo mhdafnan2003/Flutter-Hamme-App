@@ -170,8 +170,9 @@ async function getPublicProfile(identifier) {  const rawValue = (identifier || '
 
   // Only load the fields the public page shows, not the whole user document.
   // A banned user's profile and web poll page are gone.
+  const codes = { $in: [rawValue, normalizedValue] };
   const user = await User.findOne({
-    shareCode: { $in: [rawValue, normalizedValue] },
+    $or: [{ shareCode: codes }, { oldShareCodes: codes }],
     isBanned: { $ne: true },
   })
     .select('name username instagramId profileImageUrl shareCode linkPaused');
@@ -201,6 +202,7 @@ async function listUsers({ search = '', page = 1, limit = 25 } = {}) {
       { username: regex },
       { email: regex },
       { shareCode: regex },
+      { oldShareCodes: regex },
     ];
   }
 

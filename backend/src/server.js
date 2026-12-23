@@ -6,6 +6,7 @@ const connectDatabase = require('./config/database');
 const env = require('./config/env');
 const geoIp = require('./services/geoIpService');
 const { startReminderScheduler } = require('./services/reminderScheduler');
+const { shortenLongShareCodes } = require('./services/shareCodeService');
 const logger = require('./utils/logger');
 
 const DB_RETRY_DELAY_MS = 5000;
@@ -59,6 +60,10 @@ function startServer() {
   let reminderScheduler = null;
   connectWithRetry().then(() => {
     reminderScheduler = startReminderScheduler();
+    // One-time change of the long link names; finds nobody once it is done.
+    shortenLongShareCodes().catch((error) => {
+      logger.error(`Shortening link names failed: ${error.message}`);
+    });
   });
 
   let shuttingDown = false;

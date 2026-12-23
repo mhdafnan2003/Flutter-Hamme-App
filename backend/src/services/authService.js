@@ -2,7 +2,7 @@ const bcrypt = require('bcryptjs');
 
 const User = require('../models/User');
 const ApiError = require('../utils/ApiError');
-const generateShareCode = require('../utils/generateShareCode');
+const { createUniqueShareCode } = require('./shareCodeService');
 const buildDefaultAvatarUrl = require('../utils/defaultAvatar');
 const { assertCleanFields } = require('../utils/contentFilter');
 const { accountBannedError } = require('../utils/safety');
@@ -30,21 +30,6 @@ function normalizeUsername(value) {
     throw new ApiError(400, 'Username can only contain lowercase letters, numbers, dot and underscore.');
   }
   return cleaned;
-}
-
-async function createUniqueShareCode(name) {
-  // Common names can use up the short endings, so each retry adds a character.
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    const shareCode = generateShareCode(name, 3 + attempt);
-    const conflict = await User.exists({
-      $or: [{ shareCode }, { username: shareCode }],
-    });
-    if (!conflict) {
-      return shareCode;
-    }
-  }
-
-  throw new ApiError(500, 'Unable to allocate a share code.');
 }
 
 function buildAuthResponse(user) {

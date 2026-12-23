@@ -279,7 +279,9 @@ async function notifyMatch(match, { skipUserId = null } = {}) {
 
 async function createInteraction({ fromUserId, shareCode, type }) {
   const normalizedType = normalizeType(type);
-  const targetUser = await User.findOne({ shareCode }).select('+blockedUsers');
+  const targetUser = await User.findOne({
+    $or: [{ shareCode }, { oldShareCodes: shareCode }],
+  }).select('+blockedUsers');
   if (!targetUser || targetUser.isBanned) {
     throw new ApiError(404, 'Target profile not found.');
   }
@@ -436,8 +438,9 @@ async function createAnonymousResponse({
     User.findOne({ ...filter, isBanned: { $ne: true } }).select(
       '+blockedUsers +blockedVoterSessions'
     );
+  const codes = { $in: [normalized, rawIdentifier] };
   const targetUser =
-    (await findTarget({ shareCode: { $in: [normalized, rawIdentifier] } })) ||
+    (await findTarget({ $or: [{ shareCode: codes }, { oldShareCodes: codes }] })) ||
     (await findTarget({ username: normalized }));
   if (!targetUser) {
     throw new ApiError(404, 'Target profile not found.');
