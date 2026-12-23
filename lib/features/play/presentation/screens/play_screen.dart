@@ -2247,10 +2247,18 @@ class _PlayQueue extends StatelessWidget {
                                         child: const CircleAvatar(
                                           radius: avatarRadius,
                                           backgroundColor: _anonymousPhotoColor,
-                                          child: Icon(
-                                            CupertinoIcons.person_fill,
-                                            color: _anonymousSilhouetteColor,
-                                            size: 58,
+                                          child: ClipOval(
+                                            child: OverflowBox(
+                                              maxHeight: double.infinity,
+                                              maxWidth: double.infinity,
+                                              alignment: Alignment(0, -3),
+                                              child: Icon(
+                                                CupertinoIcons.person_fill,
+                                                color:
+                                                    _anonymousSilhouetteColor,
+                                                size: 128,
+                                              ),
+                                            ),
                                           ),
                                         ),
                                       )
