@@ -33,8 +33,9 @@ function normalizeUsername(value) {
 }
 
 async function createUniqueShareCode(name) {
+  // Common names can use up the short endings, so each retry adds a character.
   for (let attempt = 0; attempt < 5; attempt += 1) {
-    const shareCode = generateShareCode(name);
+    const shareCode = generateShareCode(name, 3 + attempt);
     const conflict = await User.exists({
       $or: [{ shareCode }, { username: shareCode }],
     });
