@@ -85,6 +85,7 @@ function locationFromHeaders(headers) {
   return finishLocation({
     city: cleanText(headers['x-vercel-ip-city']),
     regionCode: cleanText(headers['x-vercel-ip-country-region'], 10),
+    regionName: null,
     countryCode: cleanCountryCode(cleanText(headers['x-vercel-ip-country'], 2)),
     countryName: null,
     latitude: roundCoordinate(headers['x-vercel-ip-latitude'], 90),
@@ -93,8 +94,8 @@ function locationFromHeaders(headers) {
 }
 
 // Maps a DB-IP / MaxMind City record to the same shape as the headers. DB-IP
-// Lite has no subdivision ISO code, so regionCode is usually null (the app
-// shows only city and country).
+// Lite has no subdivision ISO code, so regionCode is usually null; the app
+// shows the region's name.
 function locationFromCityRecord(record) {
   if (!record || typeof record !== 'object') return null;
   const plain = (value, max) => cleanText(typeof value === 'string' ? value : '', max, { decode: false });
@@ -102,6 +103,7 @@ function locationFromCityRecord(record) {
   return finishLocation({
     city: plain(record.city?.names?.en),
     regionCode: plain(subdivision?.iso_code, 10),
+    regionName: plain(subdivision?.names?.en),
     countryCode: cleanCountryCode(record.country?.iso_code),
     countryName: null,
     latitude: roundCoordinate(record.location?.latitude, 90),
@@ -233,6 +235,7 @@ function serializeHints(interaction) {
       ? {
         city: location.city || null,
         regionCode: location.regionCode || null,
+        regionName: location.regionName || null,
         countryCode: location.countryCode || null,
         countryName: location.countryName || null,
         latitude: location.latitude ?? null,

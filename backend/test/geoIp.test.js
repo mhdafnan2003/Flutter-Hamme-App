@@ -84,3 +84,31 @@ test('download URLs use the UTC month, with the previous month as fallback', () 
     'https://download.db-ip.com/free/dbip-asn-lite-2025-12.mmdb.gz',
   );
 });
+
+test('takes only the .mmdb file out of a MaxMind archive, however it is split', async () => {
+  const entry = (name, body) => {
+    const header = Buffer.alloc(512);
+    header.write(name, 0);
+    header.write(`${body.length.toString(8).padStart(11, '0')}\0`, 124);
+    return Buffer.concat([header, body, Buffer.alloc((512 - (body.length % 512)) % 512)]);
+  };
+  const database = Buffer.from(Array.from({ length: 1300 }, (_, i) => i % 251));
+  const archive = Buffer.concat([
+    entry('GeoLite2-City_1/', Buffer.alloc(0)),
+    entry('GeoLite2-City_1/LICENSE.txt', Buffer.from('licence')),
+    entry('GeoLite2-City_1/GeoLite2-City.mmdb', database),
+    Buffer.alloc(1024),
+  ]);
+  const unpack = (bytes, step) => new Promise((resolve, reject) => {
+    const parts = [];
+    const stream = geoIp.mmdbFromTar();
+    stream.on('data', (part) => parts.push(part)).on('end', () => resolve(Buffer.concat(parts))).on('error', reject);
+    for (let i = 0; i < bytes.length; i += step) stream.write(bytes.subarray(i, i + step));
+    stream.end();
+  });
+  for (const step of [7, 512, 700, archive.length]) {
+    assert.deepEqual(await unpack(archive, step), database, `step ${step}`);
+  }
+  await assert.rejects(unpack(archive.subarray(0, 2000), 512), /No complete/);
+  await assert.rejects(unpack(entry('a.txt', Buffer.from('x')), 512), /No complete/);
+});

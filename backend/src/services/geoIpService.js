@@ -9,6 +9,9 @@
 //
 // - GEOIP_CITY_DB_PATH / GEOIP_ASN_DB_PATH (or MAXMIND_ASN_DB_PATH): use a
 //   local .mmdb file instead of downloading.
+// - MAXMIND_ACCOUNT_ID + MAXMIND_LICENSE_KEY (free MaxMind account): the city
+//   database is MaxMind's GeoLite2 City instead, which places Indian mobile
+//   networks in the right state far more often. DB-IP is used if it fails.
 // - Otherwise the current month's DB-IP Lite file is downloaded once, gunzipped
 //   into GEOIP_DATA_DIR (default: the OS temp dir) and refreshed at most every
 //   30 days. Downloads never happen on Vercel (it has geo headers and a
@@ -24,11 +27,14 @@ const https = require('https');
 const net = require('net');
 const os = require('os');
 const path = require('path');
+const { Transform } = require('stream');
 const zlib = require('zlib');
 
 const logger = require('../utils/logger');
 
 const DOWNLOAD_BASE = 'https://download.db-ip.com/free';
+const MAXMIND_CITY_URL =
+  'https://download.maxmind.com/geoip/databases/GeoLite2-City/download?suffix=tar.gz';
 const REFRESH_MS = 30 * 24 * 60 * 60 * 1000;
 const RETRY_AFTER_FAILURE_MS = 6 * 60 * 60 * 1000;
 const DOWNLOAD_TIMEOUT_MS = 2 * 60 * 1000;
@@ -102,14 +108,63 @@ function isPrivateIp(ip) {
   return true;
 }
 
+const TAR_BLOCK = 512;
+
+/** Passes on only the .mmdb file inside a tar archive. */
+function mmdbFromTar() {
+  let pending = Buffer.alloc(0);
+  let remaining = 0; // bytes left of the current entry, padding included
+  let wanted = 0; // bytes left of the current entry to pass on
+  let found = false;
+  return new Transform({
+    transform(chunk, _encoding, callback) {
+      pending = pending.length ? Buffer.concat([pending, chunk]) : chunk;
+      while (pending.length) {
+        if (remaining > 0) {
+          const part = pending.subarray(0, remaining);
+          if (wanted > 0) this.push(part.subarray(0, wanted));
+          wanted = Math.max(0, wanted - part.length);
+          remaining -= part.length;
+          pending = pending.subarray(part.length);
+          continue;
+        }
+        if (pending.length < TAR_BLOCK) break;
+        const header = pending.subarray(0, TAR_BLOCK);
+        pending = pending.subarray(TAR_BLOCK);
+        const name = header.toString('utf8', 0, 100).replace(/\0.*$/s, '');
+        const size = Number.parseInt(header.toString('ascii', 124, 136), 8) || 0;
+        remaining = Math.ceil(size / TAR_BLOCK) * TAR_BLOCK;
+        wanted = 0;
+        if (!found && name.endsWith('.mmdb')) {
+          found = true;
+          wanted = size;
+        }
+      }
+      callback();
+    },
+    flush(callback) {
+      callback(found && wanted === 0 ? null : new Error('No complete .mmdb file in the archive'));
+    },
+  });
+}
+
+function maxmindAuth() {
+  const { MAXMIND_ACCOUNT_ID: id, MAXMIND_LICENSE_KEY: key } = process.env;
+  return id && key ? `${id.trim()}:${key.trim()}` : null;
+}
+
 // Resolves to 'missing' on 404 so the caller can try the previous month.
-function downloadGz(url, destination, redirects = 0) {
+// `auth` goes to the first address only, never to where it redirects.
+function downloadGz(url, destination, { redirects = 0, auth, extract } = {}) {
   return new Promise((resolve, reject) => {
-    const request = https.get(url, { timeout: DOWNLOAD_TIMEOUT_MS }, (response) => {
+    const request = https.get(url, { timeout: DOWNLOAD_TIMEOUT_MS, ...(auth && { auth }) }, (response) => {
       const { statusCode, headers } = response;
       if (statusCode >= 300 && statusCode < 400 && headers.location && redirects < MAX_REDIRECTS) {
         response.resume();
-        resolve(downloadGz(new URL(headers.location, url).toString(), destination, redirects + 1));
+        resolve(downloadGz(new URL(headers.location, url).toString(), destination, {
+          redirects: redirects + 1,
+          extract,
+        }));
         return;
       }
       if (statusCode === 404) {
@@ -129,9 +184,8 @@ function downloadGz(url, destination, redirects = 0) {
         fs.promises.rm(temp, { force: true }).finally(() => reject(error));
       };
       response.on('error', fail);
-      response
-        .pipe(zlib.createGunzip())
-        .on('error', fail)
+      const unzipped = response.pipe(zlib.createGunzip()).on('error', fail);
+      (extract ? unzipped.pipe(extract()).on('error', fail) : unzipped)
         .pipe(output)
         .on('error', fail)
         .on('finish', () => {
@@ -147,6 +201,19 @@ async function downloadLatest(kind) {
   const dir = process.env.GEOIP_DATA_DIR || os.tmpdir();
   await fs.promises.mkdir(dir, { recursive: true });
   const now = new Date();
+  const auth = kind === 'city' ? maxmindAuth() : null;
+  if (auth) {
+    const destination = path.join(dir, `geolite2-city-${monthStamp(now)}.mmdb`);
+    const existing = await fs.promises.stat(destination).catch(() => null);
+    if (existing && existing.size > 0) return destination;
+    try {
+      const result = await downloadGz(MAXMIND_CITY_URL, destination, { auth, extract: mmdbFromTar });
+      if (result === 'ok') return destination;
+      throw new Error('HTTP 404');
+    } catch (error) {
+      logger.error(`[GeoIP] MaxMind download failed, using DB-IP: ${error.message}`);
+    }
+  }
   // A month's file is published early in that month; until then use the last.
   for (const monthsBack of [0, 1]) {
     const stamp = monthStamp(now, monthsBack);
@@ -249,5 +316,6 @@ module.exports = {
   isPrivateIp,
   monthStamp,
   downloadUrl,
+  mmdbFromTar,
   setReadersForTest,
 };

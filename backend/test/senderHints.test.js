@@ -139,6 +139,7 @@ test('maps an IP database city record to the same location shape as the headers'
   assert.deepEqual({ ...service.locationFromCityRecord(DBIP_CITY_RECORD) }, {
     city: 'Mangaluru',
     regionCode: null, // DB-IP Lite has no subdivision ISO code
+    regionName: 'Karnataka',
     countryCode: 'IN',
     countryName: 'India',
     latitude: 12.9,
