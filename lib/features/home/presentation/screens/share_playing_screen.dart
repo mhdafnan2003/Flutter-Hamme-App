@@ -229,7 +229,7 @@ class StoryExportWidget extends StatelessWidget {
   });
 
   /// Text in the dashed box where the user puts the link sticker; null leaves
-  /// the box empty.
+  /// only the dashes, without the white fill.
   static String? stickerText(String? platform) =>
       platform == 'snapchat' ? null : 'PLACE LINK\nSTICKER HERE';
 
@@ -629,7 +629,9 @@ class _StoryLinkPlaceholder extends StatelessWidget {
       width: 149,
       height: 52,
       decoration: BoxDecoration(
-        color: Colors.white,
+        // White only behind the text (Instagram). Without text (Snapchat) the
+        // photo shows through the dashes, like the design.
+        color: text == null ? null : Colors.white,
         borderRadius: BorderRadius.circular(12),
       ),
       child: CustomPaint(

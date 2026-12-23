@@ -206,7 +206,7 @@ void main() {
   });
 
   for (final photo in [true, false]) {
-    testWidgets('only the Instagram picture has the sticker text '
+    testWidgets('only the Instagram picture has the white box and text '
         '(${photo ? 'with' : 'without'} a DP)', (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(1080, 1920);
@@ -251,17 +251,29 @@ void main() {
         );
         // Grey dashes in both: a solid border would be over 5000 pixels.
         expect(_count(export, box, 0xD9D9D9), inInclusiveRange(2000, 4500));
-        // Inside them, Snapchat's box is all white.
+        // Inside them, Instagram has text on white; Snapchat shows the photo.
         final inside = box.deflate(6 * _scale);
+        final area =
+            (inside.right.floor() - inside.left.ceil()) *
+            (inside.bottom.floor() - inside.top.ceil());
+        final white = _count(export, inside, 0xFFFFFF);
+        final fill =
+            tester
+                .widget<Container>(
+                  find.byKey(const Key('story-link-placeholder')),
+                )
+                .decoration;
+        expect(
+          (fill! as BoxDecoration).color,
+          isInstagram ? Colors.white : isNull,
+        );
         if (isInstagram) {
+          expect(white, greaterThan(area ~/ 2));
           expect(_count(export, inside, 0x000000), greaterThan(1000));
           expect(_count(export, inside, 0x00CAFF), greaterThan(500));
         } else {
-          expect(
-            _count(export, inside, 0xFFFFFF),
-            (inside.right.floor() - inside.left.ceil()) *
-                (inside.bottom.floor() - inside.top.ceil()),
-          );
+          // The logo used as the DP has some white of its own.
+          expect(white, photo ? lessThan(area ~/ 4) : 0);
         }
 
         // White letters with a black outline around them.
