@@ -100,7 +100,15 @@ void main() {
           authControllerProvider.overrideWith(SignedOutAuthController.new),
           billingControllerProvider.overrideWith(_FakeStore.new),
         ],
-        child: MaterialApp.router(routerConfig: router),
+        child: MaterialApp.router(
+          routerConfig: router,
+          // The light on the Pro button never ends, so pumpAndSettle would wait.
+          builder:
+              (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(disableAnimations: true),
+                child: child!,
+              ),
+        ),
       ),
     );
     await tester.pumpAndSettle();

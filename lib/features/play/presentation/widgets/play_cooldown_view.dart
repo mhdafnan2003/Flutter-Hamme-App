@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hamme_app/features/shared/presentation/widgets/attention_effects.dart';
 import 'package:hamme_app/models/play_limit_status.dart';
 import 'package:hamme_app/utils/constants/fonts.dart';
 
@@ -178,7 +179,9 @@ class _PlayCooldownViewState extends State<PlayCooldownView> {
                 const SizedBox(height: 24),
                 const _OrDivider(),
                 const SizedBox(height: 24),
-                _PlayNowButton(onPressed: () => context.push('/pro')),
+                PulseEffect(
+                  child: _PlayNowButton(onPressed: () => context.push('/pro')),
+                ),
                 const SizedBox(height: 24),
               ],
             ),
@@ -286,32 +289,34 @@ class _CountdownCard extends StatelessWidget {
           ),
           Positioned(
             top: 0,
-            child: SizedBox(
-              width: _avatarSize,
-              height: _avatarSize,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  // Same blurred placeholder shown for anonymous play cards.
-                  ImageFiltered(
-                    imageFilter: ui.ImageFilter.blur(sigmaX: 2, sigmaY: 2),
-                    child: const CircleAvatar(
-                      radius: _avatarSize / 2,
-                      backgroundColor: Color(0xFFD7D7D7),
-                      child: Icon(
-                        CupertinoIcons.person_fill,
-                        color: Color(0xFFAAAAAA),
-                        size: 58,
+            child: BounceEffect(
+              child: SizedBox(
+                width: _avatarSize,
+                height: _avatarSize,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    // Same blurred placeholder shown for anonymous play cards.
+                    ImageFiltered(
+                      imageFilter: ui.ImageFilter.blur(sigmaX: 2, sigmaY: 2),
+                      child: const CircleAvatar(
+                        radius: _avatarSize / 2,
+                        backgroundColor: Color(0xFFD7D7D7),
+                        child: Icon(
+                          CupertinoIcons.person_fill,
+                          color: Color(0xFFAAAAAA),
+                          size: 58,
+                        ),
                       ),
                     ),
-                  ),
-                  Image.asset(
-                    'assets/images/lock.png',
-                    width: 32,
-                    height: 32,
-                    fit: BoxFit.contain,
-                  ),
-                ],
+                    Image.asset(
+                      'assets/images/lock.png',
+                      width: 32,
+                      height: 32,
+                      fit: BoxFit.contain,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

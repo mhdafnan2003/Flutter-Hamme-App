@@ -109,7 +109,15 @@ Future<void> _pumpOnboarding(
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: container,
-      child: MaterialApp.router(routerConfig: router),
+      child: MaterialApp.router(
+        routerConfig: router,
+        // The light on the Pro button never ends, so pumpAndSettle would wait.
+        builder:
+            (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: child!,
+            ),
+      ),
     ),
   );
   await tester.pumpAndSettle();

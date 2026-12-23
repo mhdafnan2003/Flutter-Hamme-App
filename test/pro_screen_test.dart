@@ -79,7 +79,11 @@ void main() {
         ],
         child: MaterialApp(
           home: MediaQuery(
-            data: MediaQueryData(size: size, padding: padding),
+            data: MediaQueryData(
+              size: size,
+              padding: padding,
+              disableAnimations: true,
+            ),
             child: const ProScreen(),
           ),
         ),

@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hamme_app/core/widgets/app_close_circle_button.dart';
 import 'package:hamme_app/features/interactions/domain/repositories/interaction_repository.dart';
+import 'package:hamme_app/features/shared/presentation/widgets/attention_effects.dart';
 import 'package:hamme_app/features/play/presentation/screens/play_screen.dart';
 import 'package:hamme_app/features/matches/presentation/screens/matches_screen.dart';
 import 'package:hamme_app/features/matches/presentation/screens/match_reply_screen.dart';
@@ -193,6 +194,8 @@ void main() {
       await tester.tap(find.text('Friend'));
       await tester.pump();
       expect(find.text('Not a Match!'), findsOneWidget);
+      expect(find.byType(BounceEffect), findsOneWidget);
+      expect(find.byType(PulseEffect), findsOneWidget);
       await tester.tap(find.text('Rewind'));
       await tester.pump();
       expect(find.text('Not a Match!'), findsNothing);

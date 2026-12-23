@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hamme_app/core/utils/app_exception.dart';
 import 'package:hamme_app/core/constants/app_constants.dart';
 import 'package:hamme_app/core/utils/link_launcher.dart';
+import 'package:hamme_app/features/shared/presentation/widgets/attention_effects.dart';
 import 'package:hamme_app/providers/auth_providers.dart';
 import 'package:hamme_app/providers/billing_providers.dart';
 import 'package:hamme_app/providers/onboarding_providers.dart';
@@ -534,69 +535,82 @@ class _ProScreenState extends ConsumerState<ProScreen> {
                                           child: SizedBox(
                                             width: ctaWidth,
                                             height: ctaHeight,
-                                            child: DecoratedBox(
-                                              decoration: BoxDecoration(
-                                                borderRadius:
-                                                    BorderRadius.circular(33),
-                                                gradient: const LinearGradient(
-                                                  begin: Alignment.topCenter,
-                                                  end: Alignment.bottomCenter,
-                                                  colors: [
-                                                    Color(0xFF9F6FFF),
-                                                    Color(0xFF7838FE),
-                                                  ],
+                                            child: ShimmerEffect(
+                                              enabled: !ctaBusy,
+                                              borderRadius:
+                                                  BorderRadius.circular(33),
+                                              child: DecoratedBox(
+                                                decoration: BoxDecoration(
+                                                  borderRadius:
+                                                      BorderRadius.circular(33),
+                                                  gradient:
+                                                      const LinearGradient(
+                                                        begin:
+                                                            Alignment.topCenter,
+                                                        end:
+                                                            Alignment
+                                                                .bottomCenter,
+                                                        colors: [
+                                                          Color(0xFF9F6FFF),
+                                                          Color(0xFF7838FE),
+                                                        ],
+                                                      ),
                                                 ),
-                                              ),
-                                              child: ElevatedButton(
-                                                onPressed:
-                                                    ctaBusy
-                                                        ? () {}
-                                                        : () => onCta(),
-                                                style: ElevatedButton.styleFrom(
-                                                  backgroundColor:
-                                                      Colors.transparent,
-                                                  shadowColor:
-                                                      Colors.transparent,
-                                                  padding: EdgeInsets.zero,
-                                                  shape: RoundedRectangleBorder(
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                          33,
-                                                        ),
-                                                  ),
-                                                ),
-                                                child:
-                                                    ctaBusy &&
-                                                            !billing
-                                                                .paymentAwaitingApproval
-                                                        ? const SizedBox(
-                                                          width: 24,
-                                                          height: 24,
-                                                          child: CircularProgressIndicator(
-                                                            strokeWidth: 2.5,
-                                                            valueColor:
-                                                                AlwaysStoppedAnimation<
-                                                                  Color
-                                                                >(Colors.white),
+                                                child: ElevatedButton(
+                                                  onPressed:
+                                                      ctaBusy
+                                                          ? () {}
+                                                          : () => onCta(),
+                                                  style: ElevatedButton.styleFrom(
+                                                    backgroundColor:
+                                                        Colors.transparent,
+                                                    shadowColor:
+                                                        Colors.transparent,
+                                                    padding: EdgeInsets.zero,
+                                                    shape: RoundedRectangleBorder(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            33,
                                                           ),
-                                                        )
-                                                        : Text(
-                                                          ctaLabel,
-                                                          style:
-                                                              const TextStyle(
-                                                                fontFamily:
-                                                                    TFonts
-                                                                        .nunito,
-                                                                fontSize: 20,
-                                                                height: 27 / 20,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w800,
-                                                                color: Color(
-                                                                  0xFFFBFBFB,
+                                                    ),
+                                                  ),
+                                                  child:
+                                                      ctaBusy &&
+                                                              !billing
+                                                                  .paymentAwaitingApproval
+                                                          ? const SizedBox(
+                                                            width: 24,
+                                                            height: 24,
+                                                            child: CircularProgressIndicator(
+                                                              strokeWidth: 2.5,
+                                                              valueColor:
+                                                                  AlwaysStoppedAnimation<
+                                                                    Color
+                                                                  >(
+                                                                    Colors
+                                                                        .white,
+                                                                  ),
+                                                            ),
+                                                          )
+                                                          : Text(
+                                                            ctaLabel,
+                                                            style:
+                                                                const TextStyle(
+                                                                  fontFamily:
+                                                                      TFonts
+                                                                          .nunito,
+                                                                  fontSize: 20,
+                                                                  height:
+                                                                      27 / 20,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w800,
+                                                                  color: Color(
+                                                                    0xFFFBFBFB,
+                                                                  ),
                                                                 ),
-                                                              ),
-                                                        ),
+                                                          ),
+                                                ),
                                               ),
                                             ),
                                           ),

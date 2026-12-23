@@ -33,6 +33,7 @@ import '../../../safety/domain/models/safety_filter.dart';
 import '../../../safety/domain/models/safety_target.dart';
 import '../../../safety/presentation/widgets/safety_actions.dart';
 import '../../../safety/presentation/widgets/safety_menu_button.dart';
+import '../../../shared/presentation/widgets/attention_effects.dart';
 import '../../../shared/presentation/widgets/get_new_reactions_button.dart';
 import '../../../shared/presentation/widgets/hamme_top_bar.dart';
 import '../widgets/play_empty_state.dart';
@@ -1441,39 +1442,41 @@ class _NotAMatchViewState extends ConsumerState<_NotAMatchView>
         widget.result.interaction.fromUserUsername?.trim() ??
         'Someone';
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          const contentHeight = 551.0;
-          final remainingSpace = (constraints.maxHeight - contentHeight).clamp(
-            0.0,
-            1000.0,
-          );
-          final topSpace = remainingSpace * 0.8;
-          final bottomSpace = remainingSpace - topSpace;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const contentHeight = 551.0;
+        final remainingSpace = (constraints.maxHeight - contentHeight).clamp(
+          0.0,
+          1000.0,
+        );
+        final topSpace = remainingSpace * 0.8;
+        final bottomSpace = remainingSpace - topSpace;
+        final wide = constraints.maxWidth >= 393;
 
-          return SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(height: topSpace),
+        return SingleChildScrollView(
+          // Inside the scroll view, so the pulse is not cut off at its edges.
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(height: topSpace),
 
-                // ── Result Card ──────────────────────────────────────────
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Container(
-                    height: 266,
-                    padding: const EdgeInsets.only(top: 52),
-                    decoration: BoxDecoration(
-                      color: const Color(0x1F9B6AFF),
-                      borderRadius: BorderRadius.circular(40),
-                      border: Border.all(color: const Color(0xFF9B6AFF)),
-                    ),
-                    child: Column(
-                      children: [
-                        SizedBox(
+              // ── Result Card ──────────────────────────────────────────
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Container(
+                  height: 266,
+                  padding: const EdgeInsets.only(top: 52),
+                  decoration: BoxDecoration(
+                    color: const Color(0x1F9B6AFF),
+                    borderRadius: BorderRadius.circular(40),
+                    border: Border.all(color: const Color(0xFF9B6AFF)),
+                  ),
+                  child: Column(
+                    children: [
+                      BounceEffect(
+                        child: SizedBox(
                           width: 156,
                           height: 72,
                           child: Stack(
@@ -1522,49 +1525,51 @@ class _NotAMatchViewState extends ConsumerState<_NotAMatchView>
                             ],
                           ),
                         ),
-                        const SizedBox(height: 16),
-                        const SizedBox(
-                          height: 44,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              'Not a Match!',
-                              style: TextStyle(
-                                fontFamily: TFonts.nunito,
-                                fontWeight: FontWeight.w900,
-                                fontSize: 32,
-                                color: Colors.black,
-                              ),
+                      ),
+                      const SizedBox(height: 16),
+                      const SizedBox(
+                        height: 44,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            'Not a Match!',
+                            style: TextStyle(
+                              fontFamily: TFonts.nunito,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 32,
+                              color: Colors.black,
                             ),
                           ),
                         ),
-                        const SizedBox(height: 12),
-                        SizedBox(
-                          height: 38,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              '$otherName chose something else.\nyou’ll never know 😭',
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontFamily: TFonts.nunito,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 14,
-                                color: Color(0xFF484848),
-                                height: 1.35,
-                              ),
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        height: 38,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            '$otherName chose something else.\nyou’ll never know 😭',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontFamily: TFonts.nunito,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 14,
+                              color: Color(0xFF484848),
+                              height: 1.35,
                             ),
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
+              ),
 
-                const SizedBox(height: 20),
+              const SizedBox(height: 20),
 
-                // ── Rewind Button ──────────────────────────────────────────────
-                Container(
+              // ── Rewind Button ──────────────────────────────────────────────
+              PulseEffect(
+                child: Container(
                   height: 78,
                   decoration: BoxDecoration(
                     color: const Color(0xFFAB82FF),
@@ -1614,9 +1619,7 @@ class _NotAMatchViewState extends ConsumerState<_NotAMatchView>
                                     ),
                                   ),
                                 ),
-                                SizedBox(
-                                  width: constraints.maxWidth >= 345 ? 43 : 12,
-                                ),
+                                SizedBox(width: wide ? 43 : 12),
                                 const Expanded(
                                   child: Column(
                                     mainAxisAlignment: MainAxisAlignment.center,
@@ -1648,9 +1651,7 @@ class _NotAMatchViewState extends ConsumerState<_NotAMatchView>
                                     ],
                                   ),
                                 ),
-                                SizedBox(
-                                  width: constraints.maxWidth >= 345 ? 33 : 8,
-                                ),
+                                SizedBox(width: wide ? 33 : 8),
                                 // Pro badge
                                 Container(
                                   padding: const EdgeInsets.symmetric(
@@ -1679,164 +1680,164 @@ class _NotAMatchViewState extends ConsumerState<_NotAMatchView>
                     ),
                   ),
                 ),
-                // Thin separator
-                const Padding(
-                  padding: EdgeInsets.only(top: 24),
-                  child: Divider(
-                    height: 1,
-                    thickness: 0.5,
-                    color: Color(0xFFE5E1EE),
-                  ),
+              ),
+              // Thin separator
+              const Padding(
+                padding: EdgeInsets.only(top: 24),
+                child: Divider(
+                  height: 1,
+                  thickness: 0.5,
+                  color: Color(0xFFE5E1EE),
                 ),
+              ),
 
-                const SizedBox(height: 24),
+              const SizedBox(height: 24),
 
-                // ── Timer Row ─────────────────────────────────────────────────
-                SizedBox(
-                  height:
-                      44 +
-                      (MediaQuery.textScalerOf(context).scale(12) / 12 - 1)
-                              .clamp(0.0, 2.0) *
-                          18,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    child: Column(
-                      children: [
-                        const SizedBox(height: 16),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            const Text(
-                              'NEXT PROFILE IN',
-                              style: TextStyle(
-                                fontFamily: TFonts.nunito,
-                                fontWeight: FontWeight.w900,
-                                fontSize: 10,
-                                color: Color(0xFF9B6AFF),
-                                letterSpacing: 0.8,
-                              ),
+              // ── Timer Row ─────────────────────────────────────────────────
+              SizedBox(
+                height:
+                    44 +
+                    (MediaQuery.textScalerOf(context).scale(12) / 12 - 1).clamp(
+                          0.0,
+                          2.0,
+                        ) *
+                        18,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Column(
+                    children: [
+                      const SizedBox(height: 16),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'NEXT PROFILE IN',
+                            style: TextStyle(
+                              fontFamily: TFonts.nunito,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 10,
+                              color: Color(0xFF9B6AFF),
+                              letterSpacing: 0.8,
                             ),
-                            AnimatedBuilder(
-                              animation: _animController,
-                              builder:
-                                  (_, __) => Text(
-                                    '${_secondsRemaining}s',
-                                    style: TextStyle(
-                                      fontFamily: TFonts.nunito,
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 12,
-                                      color:
-                                          _animController.value > 0.8
-                                              ? Colors.red
-                                              : const Color(0xFF9B6AFF),
-                                    ),
-                                  ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 2),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(6),
-                          child: AnimatedBuilder(
+                          ),
+                          AnimatedBuilder(
                             animation: _animController,
                             builder:
-                                (_, __) => LinearProgressIndicator(
-                                  value: _animController.value,
-                                  backgroundColor: const Color(0xFFE8DFFF),
-                                  valueColor: AlwaysStoppedAnimation<Color>(
-                                    _animController.value > 0.8
-                                        ? Colors.red
-                                        : const Color(0xFF9B6AFF),
+                                (_, __) => Text(
+                                  '${_secondsRemaining}s',
+                                  style: TextStyle(
+                                    fontFamily: TFonts.nunito,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 12,
+                                    color:
+                                        _animController.value > 0.8
+                                            ? Colors.red
+                                            : const Color(0xFF9B6AFF),
                                   ),
-                                  minHeight: 3,
                                 ),
                           ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: AnimatedBuilder(
+                          animation: _animController,
+                          builder:
+                              (_, __) => LinearProgressIndicator(
+                                value: _animController.value,
+                                backgroundColor: const Color(0xFFE8DFFF),
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  _animController.value > 0.8
+                                      ? Colors.red
+                                      : const Color(0xFF9B6AFF),
+                                ),
+                                minHeight: 3,
+                              ),
                         ),
-                        const SizedBox(height: 5),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: 5),
+                    ],
                   ),
                 ),
+              ),
 
-                const SizedBox(height: 4),
+              const SizedBox(height: 4),
 
-                // ── See Next Profile Button ────────────────────────────────────
-                Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 305),
-                    child: GestureDetector(
-                      onTap: widget.onSeeNext,
-                      child: Container(
-                        width: double.infinity,
-                        height: 56,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF5F0FF),
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(
-                            color: const Color(0xFF9B6AFF),
-                            width: 1,
-                          ),
+              // ── See Next Profile Button ────────────────────────────────────
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 305),
+                  child: GestureDetector(
+                    onTap: widget.onSeeNext,
+                    child: Container(
+                      width: double.infinity,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF5F0FF),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: const Color(0xFF9B6AFF),
+                          width: 1,
                         ),
-                        child: Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 40,
-                              ),
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Transform.translate(
-                                  offset: const Offset(12, 0),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        'See next profile',
-                                        style: TextStyle(
-                                          fontFamily: TFonts.nunito,
-                                          fontWeight: FontWeight.w800,
-                                          fontSize: 16,
-                                          color: Colors.black.withValues(
-                                            alpha: 0.8,
-                                          ),
+                      ),
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 40),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Transform.translate(
+                                offset: const Offset(12, 0),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      'See next profile',
+                                      style: TextStyle(
+                                        fontFamily: TFonts.nunito,
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 16,
+                                        color: Colors.black.withValues(
+                                          alpha: 0.8,
                                         ),
                                       ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        widget.remainingCount.toString(),
-                                        style: const TextStyle(
-                                          fontFamily: TFonts.nunito,
-                                          fontWeight: FontWeight.w900,
-                                          fontSize: 16,
-                                          color: Color(0xFF8F56FD),
-                                        ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      widget.remainingCount.toString(),
+                                      style: const TextStyle(
+                                        fontFamily: TFonts.nunito,
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 16,
+                                        color: Color(0xFF8F56FD),
                                       ),
-                                    ],
-                                  ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),
-                            const Positioned(
-                              right: 16,
-                              child: Icon(
-                                CupertinoIcons.arrow_right,
-                                color: Colors.black87,
-                                size: 20,
-                              ),
+                          ),
+                          const Positioned(
+                            right: 16,
+                            child: Icon(
+                              CupertinoIcons.arrow_right,
+                              color: Colors.black87,
+                              size: 20,
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
                 ),
-                SizedBox(height: bottomSpace),
-              ],
-            ),
-          );
-        },
-      ),
+              ),
+              SizedBox(height: bottomSpace),
+            ],
+          ),
+        );
+      },
     );
   }
 }
