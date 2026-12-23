@@ -40,6 +40,8 @@ router.put(
   [
     body('token').trim().notEmpty(),
     body('platform').isIn(['ios', 'android']),
+    // Minutes ahead of UTC; used to send reminders at a sensible local time.
+    body('utcOffsetMinutes').optional().isInt({ min: -720, max: 840 }).toInt(),
   ],
   validateRequest,
   profileController.registerDeviceToken
@@ -79,6 +81,20 @@ router.patch(
   ],
   validateRequest,
   profileController.updateNotificationPrefs
+);
+
+// Settings → Pause my link. A paused web poll link takes no votes and shows an
+// expired page. `paused` must be a JSON boolean.
+router.patch(
+  '/me/link-pause',
+  authMiddleware,
+  [
+    body('paused')
+      .custom((value) => typeof value === 'boolean')
+      .withMessage('paused must be true or false.'),
+  ],
+  validateRequest,
+  profileController.setLinkPause
 );
 
 router.delete('/me/blocked-anonymous', authMiddleware, profileController.clearAnonymousBlocks);

@@ -92,10 +92,9 @@ void main() {
           if (anonymous) {
             expect(find.text('Reply'), findsNothing);
             expect(find.text('sam'), findsNothing);
-            await tester.ensureVisible(find.text('Continue'));
-            await tester.tap(find.text('Continue'));
-            await tester.pump();
-            expect(dismissed, 2);
+            // Design l4nUs: only Reveal and the close X, no Continue.
+            expect(find.text('Continue'), findsNothing);
+            expect(find.text('Reveal'), findsOneWidget);
           }
         },
       );

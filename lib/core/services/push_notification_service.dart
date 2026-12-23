@@ -25,7 +25,8 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {}
 
 /// Requests permission, registers this device's FCM token with the backend,
 /// and shows/handles notifications for votes and matches (see
-/// `interactionService.js` on the backend for what triggers them).
+/// `interactionService.js` on the backend for what triggers them) and for
+/// "Reminders to post" (`reminderService.js`).
 class PushNotificationService {
   PushNotificationService(ApiService apiService)
     : _apiService = apiService,
@@ -40,6 +41,9 @@ class PushNotificationService {
   static const _registeredUserIdKey = 'push_registered_user_id';
   static const _registeredTokenKey = 'push_registered_token';
   static const _registeredAtKey = 'push_registered_at_ms';
+  // The UTC offset sent with that registration; a change (travel, daylight
+  // saving) registers again so reminders keep their local send time.
+  static const _registeredOffsetKey = 'push_registered_utc_offset_min';
   static const _registrationMaxAge = Duration(days: 7);
   final FlutterLocalNotificationsPlugin _localNotifications =
       FlutterLocalNotificationsPlugin();
@@ -127,18 +131,26 @@ class PushNotificationService {
       // The account the authenticated request is attributed to.
       final userId = await _apiService.sessionUserId();
       final preferences = await SharedPreferences.getInstance();
+      final utcOffsetMinutes = DateTime.now().timeZoneOffset.inMinutes;
       if (userId != null &&
-          _isRecentlyRegistered(preferences, userId, deviceToken)) {
+          _isRecentlyRegistered(
+            preferences,
+            userId,
+            deviceToken,
+            utcOffsetMinutes,
+          )) {
         debugPrint('[Push] token already registered; skipped');
         return;
       }
       await _profileRemoteDataSource.registerDeviceToken(
         token: deviceToken,
         platform: Platform.isIOS ? 'ios' : 'android',
+        utcOffsetMinutes: utcOffsetMinutes,
       );
       if (userId == null) return;
       await preferences.setString(_registeredUserIdKey, userId);
       await preferences.setString(_registeredTokenKey, deviceToken);
+      await preferences.setInt(_registeredOffsetKey, utcOffsetMinutes);
       await preferences.setInt(
         _registeredAtKey,
         DateTime.now().millisecondsSinceEpoch,
@@ -152,11 +164,13 @@ class PushNotificationService {
     SharedPreferences preferences,
     String userId,
     String token,
+    int utcOffsetMinutes,
   ) {
     final registeredAt = preferences.getInt(_registeredAtKey);
     return registeredAt != null &&
         preferences.getString(_registeredUserIdKey) == userId &&
         preferences.getString(_registeredTokenKey) == token &&
+        preferences.getInt(_registeredOffsetKey) == utcOffsetMinutes &&
         DateTime.now().difference(
               DateTime.fromMillisecondsSinceEpoch(registeredAt),
             ) <
@@ -172,6 +186,7 @@ class PushNotificationService {
       await preferences.remove(_registeredUserIdKey);
       await preferences.remove(_registeredTokenKey);
       await preferences.remove(_registeredAtKey);
+      await preferences.remove(_registeredOffsetKey);
     } catch (e) {
       debugPrint('[Push] clearing the registration cache failed: $e');
     }
@@ -198,6 +213,11 @@ class PushNotificationService {
     final context = rootNavigatorKey.currentContext;
     if (context == null) return;
     final router = GoRouter.of(context);
+    if (type == 'reminder') {
+      // "Reminders to post" open the Share tab, where the link is shared.
+      router.go('/home');
+      return;
+    }
     if (type != 'match') {
       // Votes (and anything else) open Play, a tab of the shell; `go` to it
       // keeps the shell and its other tabs.

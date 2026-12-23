@@ -55,9 +55,15 @@ async function pruneTokens(userId, tokens) {
 // The notification setting (User.notificationPrefs) that gates each push type.
 const PREF_BY_PUSH_TYPE = { vote: 'messages', match: 'matches', reminder: 'reminders' };
 
+/** Whether push sending is configured (FIREBASE_SERVICE_ACCOUNT_JSON). */
+function isConfigured() {
+  return Boolean(getApp());
+}
+
 /**
  * Sends a push notification to every device registered to a user, unless they
- * turned that kind of notification off.
+ * turned that kind of notification off. Resolves true when at least one
+ * device accepted it.
  * Never throws — a push failure must not affect the caller's request.
  */
 async function sendToUser(userId, { title, body, data = {}, imageUrl = null }) {
@@ -65,7 +71,7 @@ async function sendToUser(userId, { title, body, data = {}, imageUrl = null }) {
     const firebaseApp = getApp();
     if (!firebaseApp) {
       logger.info('[Push] sendToUser skipped: Firebase app not initialized');
-      return;
+      return false;
     }
 
     const user = await User.findById(userId).select('+deviceTokens');
@@ -75,13 +81,13 @@ async function sendToUser(userId, { title, body, data = {}, imageUrl = null }) {
         userId: userId?.toString?.(),
         type: data.type,
       });
-      return;
+      return false;
     }
     const rawTokens = (user?.deviceTokens || []).map((entry) => entry.token).filter(Boolean);
     const tokens = Array.from(new Set(rawTokens));
     if (!tokens.length) {
       logger.info('[Push] sendToUser skipped: No device tokens for user', { userId: userId?.toString?.() });
-      return;
+      return false;
     }
 
     logger.info('[Push] Sending notification to user', {
@@ -146,14 +152,17 @@ async function sendToUser(userId, { title, body, data = {}, imageUrl = null }) {
       }
     });
     await pruneTokens(userId, staleTokens);
+    return response.successCount > 0;
   } catch (error) {
     logger.error('[Push] sendToUser failed', {
       userId: userId?.toString?.(),
       message: error.message,
     });
+    return false;
   }
 }
 
 module.exports = {
+  isConfigured,
   sendToUser,
 };

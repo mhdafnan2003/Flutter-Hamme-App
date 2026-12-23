@@ -4,6 +4,8 @@ const mongoose = require('mongoose');
 const app = require('./app');
 const connectDatabase = require('./config/database');
 const env = require('./config/env');
+const geoIp = require('./services/geoIpService');
+const { startReminderScheduler } = require('./services/reminderScheduler');
 const logger = require('./utils/logger');
 
 const DB_RETRY_DELAY_MS = 5000;
@@ -49,14 +51,22 @@ function startServer() {
   // failing at the proxy.
   server.listen(env.port, '0.0.0.0', () => {
     logger.info(`API listening on 0.0.0.0:${env.port}`);
+    // Fetch the sender-hints IP databases in the background (never blocks).
+    geoIp.warmUp();
   });
-  connectWithRetry();
+  // The hourly reminders job needs the database; on Vercel its own schedule
+  // runs it instead (startReminderScheduler returns null there).
+  let reminderScheduler = null;
+  connectWithRetry().then(() => {
+    reminderScheduler = startReminderScheduler();
+  });
 
   let shuttingDown = false;
   const shutdown = (signal) => {
     if (shuttingDown) return;
     shuttingDown = true;
     logger.info(`${signal} received; draining connections.`);
+    reminderScheduler?.stop();
     // Let in-flight requests finish (redeploys and sleep send SIGTERM).
     server.close(() => {
       mongoose.connection.close().finally(() => process.exit(0));

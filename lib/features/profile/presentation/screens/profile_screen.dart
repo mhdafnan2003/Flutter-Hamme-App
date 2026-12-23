@@ -1,21 +1,25 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:hamme_app/providers/api_providers.dart';
-import 'package:hamme_app/providers/auth_providers.dart';
-import 'package:hamme_app/providers/billing_providers.dart';
-import 'package:hamme_app/providers/onboarding_providers.dart';
-import 'package:hamme_app/features/profile/data/datasources/profile_remote_data_source.dart';
-import 'package:hamme_app/features/profile/data/datasources/upload_remote_data_source.dart';
-import 'package:hamme_app/core/constants/app_constants.dart';
-import 'package:hamme_app/utils/constants/colors.dart';
-import 'package:hamme_app/utils/constants/fonts.dart';
-import 'package:hamme_app/utils/constants/image_strings.dart';
-import 'package:hamme_app/utils/constants/text_strings.dart';
-import 'package:hamme_app/utils/popups/app_snack_bar.dart';
 
+import '../../../../core/constants/app_constants.dart';
+import '../../../../core/constants/community_rules.dart';
+import '../../../../core/utils/link_launcher.dart';
+import '../../../../providers/auth_providers.dart';
+import '../../../../providers/onboarding_providers.dart';
+import '../../../../routes/route_paths.dart';
+import '../../../../utils/constants/colors.dart';
+import '../../../../utils/constants/fonts.dart';
+import '../../../../utils/popups/app_snack_bar.dart';
+import '../../../settings/presentation/widgets/delete_account_dialog.dart';
+import '../../../settings/presentation/widgets/settings_page_scaffold.dart';
+import '../utils/change_profile_photo.dart';
+import '../utils/profile_icons.dart';
+
+/// The Profile page, which is also Settings: photo, name and poll handle,
+/// then the Settings and More rows.
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
 
@@ -24,12 +28,59 @@ class ProfileScreen extends ConsumerStatefulWidget {
 }
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
-  static const int _maxImageBytes = 10 * 1024 * 1024;
-  static const Set<String> _allowedExtensions = {'jpeg', 'jpg', 'png', 'webp'};
-
-  final ImagePicker _imagePicker = ImagePicker();
-  bool _isUploadingImage = false;
+  bool _isDeletingAccount = false;
   bool _isLoggingOut = false;
+
+  Future<void> _deleteAccount() async {
+    if (_isDeletingAccount) return;
+    final confirmed = await confirmAccountDeletion(context);
+    if (!confirmed || !mounted) return;
+
+    setState(() => _isDeletingAccount = true);
+    try {
+      await ref.read(authControllerProvider.notifier).deleteAccount();
+    } catch (_) {
+      if (mounted) {
+        AppSnackBar.show(
+          context,
+          'Could not delete your account. Please try again.',
+          type: AppSnackBarType.error,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isDeletingAccount = false);
+    }
+  }
+
+  /// Account details appended to support emails so we can find the profile.
+  String _accountDetails() {
+    final user = ref.read(authControllerProvider).valueOrNull?.user;
+    final platform = switch (Theme.of(context).platform) {
+      TargetPlatform.iOS => 'iOS',
+      TargetPlatform.android => 'Android',
+      final other => other.name,
+    };
+    return [
+      '---',
+      'Please keep these details so we can find your account:',
+      if (user != null && user.shareCode.isNotEmpty)
+        'Share code: ${user.shareCode}',
+      if (user != null) 'User ID: ${user.id}',
+      'Platform: $platform',
+    ].join('\n');
+  }
+
+  /// "I need help": support questions and safety reports (App Review 1.2).
+  void _needHelp() {
+    emailSupport(
+      context,
+      subject: 'Hamme support',
+      body:
+          'How can we help? If you are reporting a safety concern, tell us '
+          'who was involved, when it happened, and where in the app you saw '
+          'it.\n\n\n${_accountDetails()}',
+    );
+  }
 
   Future<void> _logoutForOnboardingPreview() async {
     if (_isLoggingOut) return;
@@ -50,424 +101,337 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     }
   }
 
-  Future<void> _changeProfileImage() async {
-    if (_isUploadingImage) return;
-    // Set before the picker opens: a second tap while it is open would start
-    // another picker, which throws.
-    setState(() => _isUploadingImage = true);
-    try {
-      // The server stores at most 1024 px (JPEG, quality 80), so sending a
-      // larger image only costs upload time.
-      final image = await _imagePicker.pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 80,
-        maxWidth: 1024,
-        maxHeight: 1024,
-        requestFullMetadata: false,
-      );
-      if (image == null || !mounted) return;
-
-      final fileName = image.name;
-      final extension =
-          fileName.contains('.') ? fileName.split('.').last.toLowerCase() : '';
-      if (!_allowedExtensions.contains(extension)) {
-        _showMessage(
-          'Please upload a JPG, JPEG, PNG, or WEBP image.',
-          AppSnackBarType.error,
-        );
-        return;
-      }
-
-      final bytes = await image.readAsBytes();
-      if (bytes.length > _maxImageBytes) {
-        _showMessage(
-          'Image size must be less than 10 MB.',
-          AppSnackBarType.error,
-        );
-        return;
-      }
-      if (!mounted) return;
-
-      // Read before the requests so the result is applied even if the user
-      // leaves this screen while they run.
-      final apiService = ref.read(apiServiceProvider);
-      final draftNotifier = ref.read(onboardingDraftProvider.notifier);
-      final authController = ref.read(authControllerProvider.notifier);
-      final imageUrl = await UploadRemoteDataSource(
-        apiService,
-      ).uploadProfileImageBytes(bytes: bytes, filename: fileName);
-      // PATCH /profiles/me returns the updated user, so no refetch is needed.
-      final updatedUser = await ProfileRemoteDataSource(
-        apiService,
-      ).updateMe(avatarUrl: imageUrl);
-      await draftNotifier.setProfileImageUrl(imageUrl);
-      authController.setUser(updatedUser);
-      _showMessage('Profile photo updated!', AppSnackBarType.success);
-    } catch (_) {
-      _showMessage(
-        'Could not update your profile photo.',
-        AppSnackBarType.error,
-      );
-    } finally {
-      if (mounted) setState(() => _isUploadingImage = false);
-    }
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) leaveSettingsPage(context);
+      },
+      child: Scaffold(
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        body: SafeArea(
+          child: Column(
+            children: [
+              const SettingsHeader(title: 'Profile'),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 40),
+                  children: [
+                    const _ProfileHeader(),
+                    const SizedBox(height: 24),
+                    const Center(child: _FollowOnInstagramButton()),
+                    const SizedBox(height: 32),
+                    SettingsSection(
+                      title: 'Settings',
+                      children: [
+                        SettingsTile(
+                          svgAsset: ProfileIcons.bell,
+                          title: 'Notifications',
+                          onTap: () => context.push(RoutePaths.notifications),
+                        ),
+                        SettingsTile(
+                          svgAsset: ProfileIcons.star,
+                          title: 'Hamme Pro',
+                          onTap: () => context.push('/pro'),
+                        ),
+                        SettingsTile(
+                          svgAsset: ProfileIcons.closeCircle,
+                          title: 'Pause my link',
+                          onTap: () => context.push(RoutePaths.pauseLink),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 26),
+                    SettingsSection(
+                      title: 'More',
+                      children: [
+                        SettingsTile(
+                          svgAsset: ProfileIcons.mail,
+                          title: 'I need help',
+                          onTap: _needHelp,
+                        ),
+                        // Community guidelines and Blocked users aren't in
+                        // the design but stay for App Review 1.2.
+                        SettingsTile(
+                          svgAsset: ProfileIcons.people,
+                          title: 'Community guidelines',
+                          onTap:
+                              () =>
+                                  context.push(RoutePaths.communityGuidelines),
+                        ),
+                        SettingsTile(
+                          svgAsset: ProfileIcons.blocked,
+                          title: 'Blocked users',
+                          onTap: () => context.push(RoutePaths.blockedUsers),
+                        ),
+                        SettingsTile(
+                          svgAsset: ProfileIcons.shield,
+                          title: 'Safety resources',
+                          onTap:
+                              () => openExternalLink(
+                                context,
+                                kSafetyResourcesUrl,
+                              ),
+                        ),
+                        SettingsTile(
+                          svgAsset: ProfileIcons.terms,
+                          title: 'Terms of use',
+                          onTap:
+                              () => openExternalLink(context, kTermsOfUseUrl),
+                        ),
+                        SettingsTile(
+                          svgAsset: ProfileIcons.privacy,
+                          title: 'Privacy policy',
+                          onTap:
+                              () =>
+                                  openExternalLink(context, kPrivacyPolicyUrl),
+                        ),
+                        SettingsTile(
+                          svgAsset: ProfileIcons.trash,
+                          keepSvgColors: true,
+                          title: 'Delete account',
+                          foregroundColor: SettingsColors.destructive,
+                          onTap: _isDeletingAccount ? null : _deleteAccount,
+                          trailing:
+                              _isDeletingAccount
+                                  ? const SizedBox(
+                                    width: 24,
+                                    child: CupertinoActivityIndicator(),
+                                  )
+                                  : null,
+                        ),
+                      ],
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+                      child: Text(
+                        'You can also email $kSupportEmail any time. '
+                        '${CommunityRules.reviewPromise} '
+                        '${CommunityRules.emergencyNotice}',
+                        style: TextStyle(
+                          fontFamily: TFonts.nunito,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                          color: SettingsColors.sectionLabel,
+                        ),
+                      ),
+                    ),
+                    if (AppConstants.showDeveloperLogoutButton) ...[
+                      const SizedBox(height: 16),
+                      Center(
+                        child: TextButton.icon(
+                          onPressed:
+                              _isLoggingOut
+                                  ? null
+                                  : _logoutForOnboardingPreview,
+                          icon: const Icon(CupertinoIcons.arrow_right_square),
+                          label: Text(
+                            _isLoggingOut ? 'Logging out…' : 'Log out (dev)',
+                          ),
+                          style: TextButton.styleFrom(
+                            foregroundColor: TColors.darkGrey,
+                            textStyle: const TextStyle(
+                              fontFamily: TFonts.nunito,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
+}
 
-  void _showMessage(String message, AppSnackBarType type) {
-    if (!mounted) return;
-    AppSnackBar.show(context, message, type: type);
+/// Profile photo with the camera badge, the user's name and `@shareCode`.
+class _ProfileHeader extends ConsumerWidget {
+  const _ProfileHeader();
+
+  static const double _photoSize = 120;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(authControllerProvider).value?.user;
+    final draft = ref.watch(onboardingDraftProvider).value;
+    final isChanging = ref.watch(profilePhotoChangeInProgressProvider);
+
+    final accountName = user?.name.trim() ?? '';
+    final draftName = draft?.name?.trim() ?? '';
+    final name =
+        accountName.isNotEmpty
+            ? accountName
+            : (draftName.isNotEmpty ? draftName : 'Your profile');
+    final shareCode = (user?.shareCode ?? '').trim().replaceAll('@', '');
+    // The account photo first, then the one saved during onboarding (the
+    // same source the home card uses).
+    final photoUrl =
+        (user?.avatarUrl?.isNotEmpty ?? false)
+            ? user!.avatarUrl
+            : draft?.profileImageUrl;
+    final hasPhoto = photoUrl != null && photoUrl.isNotEmpty;
+    final textColor = SettingsColors.text(context);
+
+    return Column(
+      children: [
+        Semantics(
+          button: true,
+          label: 'Change profile photo',
+          child: GestureDetector(
+            onTap: isChanging ? null : () => changeProfilePhoto(context, ref),
+            child: SizedBox(
+              width: _photoSize,
+              height: _photoSize,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    width: _photoSize,
+                    height: _photoSize,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: SettingsColors.card(context),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child:
+                        hasPhoto
+                            ? Image.network(
+                              photoUrl,
+                              fit: BoxFit.cover,
+                              errorBuilder:
+                                  (_, _, _) => const _PhotoPlaceholder(),
+                            )
+                            : const _PhotoPlaceholder(),
+                  ),
+                  Positioned(
+                    right: 0,
+                    bottom: 0,
+                    child: Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.12),
+                            blurRadius: 6,
+                          ),
+                        ],
+                      ),
+                      alignment: Alignment.center,
+                      child:
+                          isChanging
+                              ? const CupertinoActivityIndicator(radius: 8)
+                              : SvgPicture.asset(
+                                ProfileIcons.camera,
+                                width: 24,
+                                height: 24,
+                              ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          name,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontFamily: TFonts.nunito,
+            fontWeight: FontWeight.w700,
+            fontSize: 20,
+            color: textColor,
+          ),
+        ),
+        if (shareCode.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            '@$shareCode',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontFamily: TFonts.nunito,
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+              color: Color(0xFF8092AA),
+            ),
+          ),
+        ],
+      ],
+    );
   }
+}
+
+class _PhotoPlaceholder extends StatelessWidget {
+  const _PhotoPlaceholder();
 
   @override
   Widget build(BuildContext context) {
-    final user = ref.watch(authControllerProvider).value?.user;
-    final draft = ref.watch(onboardingDraftProvider).value;
-    final isPro = ref.watch(isProProvider);
+    return const Center(
+      child: Icon(
+        CupertinoIcons.person_solid,
+        size: 60,
+        color: TColors.darkGrey,
+      ),
+    );
+  }
+}
 
-    final name =
-        (user?.name.trim().isNotEmpty ?? false)
-            ? user!.name.trim()
-            : 'Your Profile';
-    final isInstagram =
-        draft?.socialPlatform == TTexts.socialInstagram ||
-        (draft?.socialPlatform == null &&
-            (user?.instagramId.isNotEmpty ?? false));
-    final socialUsername =
-        draft?.username?.isNotEmpty == true
-            ? draft!.username!
-            : (isInstagram ? user?.instagramId ?? '' : '');
-    final handle =
-        socialUsername.isNotEmpty
-            ? '@${socialUsername.replaceFirst('@', '')}'
-            : '';
+/// Opens Hamme's Instagram ([kHammeInstagramUrl]) in the app or browser.
+class _FollowOnInstagramButton extends StatelessWidget {
+  const _FollowOnInstagramButton();
 
-    // The uploaded image URL is reliably stored in the onboarding draft, so we
-    // prefer the account image and fall back to the draft (same source the
-    // home card uses).
-    final profileImageUrl =
-        (user?.avatarUrl != null && user!.avatarUrl!.isNotEmpty)
-            ? user.avatarUrl
-            : draft?.profileImageUrl;
-    final hasProfileImage =
-        profileImageUrl != null && profileImageUrl.isNotEmpty;
-
-    return Scaffold(
-      backgroundColor: TColors.white,
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder:
-              (context, constraints) => SingleChildScrollView(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                  child: IntrinsicHeight(
-                    child: Column(
-                      children: [
-                        // ── Top Bar ───────────────────────────────────────────────────
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-                          child: Row(
-                            children: [
-                              GestureDetector(
-                                onTap:
-                                    () =>
-                                        context.canPop()
-                                            ? context.pop()
-                                            : context.go('/home'),
-                                child: Container(
-                                  width: 44,
-                                  height: 44,
-                                  decoration: const BoxDecoration(
-                                    color: Color(0xFFF2F2F7),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const Icon(
-                                    CupertinoIcons.left_chevron,
-                                    color: Colors.black,
-                                    size: 20,
-                                  ),
-                                ),
-                              ),
-                              Expanded(
-                                child: Center(
-                                  child: Image.asset(
-                                    TImages.hammeHomeLogo,
-                                    height: 32,
-                                  ),
-                                ),
-                              ),
-                              IconButton(
-                                onPressed: () => context.push('/settings'),
-                                style: IconButton.styleFrom(
-                                  backgroundColor: const Color(0xFFF2F2F7),
-                                  fixedSize: const Size(44, 44),
-                                ),
-                                icon: const Icon(
-                                  CupertinoIcons.gear_solid,
-                                  color: Colors.black,
-                                  size: 21,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        const SizedBox(height: 32),
-
-                        // ── Avatar ────────────────────────────────────────────────────
-                        Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            Container(
-                              width: 110,
-                              height: 110,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: TColors.hammePrimary,
-                                  width: 3,
-                                ),
-                                color: TColors.hammeSurface,
-                              ),
-                              child:
-                                  hasProfileImage
-                                      ? Padding(
-                                        padding: const EdgeInsets.all(3),
-                                        child: ClipOval(
-                                          child: Transform.scale(
-                                            scale: 1.08,
-                                            child: Image.network(
-                                              profileImageUrl,
-                                              fit: BoxFit.cover,
-                                            ),
-                                          ),
-                                        ),
-                                      )
-                                      : const Icon(
-                                        CupertinoIcons.person_solid,
-                                        size: 56,
-                                        color: TColors.grey,
-                                      ),
-                            ),
-                            Positioned(
-                              right: -2,
-                              bottom: -2,
-                              child: GestureDetector(
-                                onTap:
-                                    _isUploadingImage
-                                        ? null
-                                        : _changeProfileImage,
-                                child: Container(
-                                  width: 36,
-                                  height: 36,
-                                  decoration: BoxDecoration(
-                                    color: TColors.hammePrimary,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: TColors.white,
-                                      width: 3,
-                                    ),
-                                  ),
-                                  child:
-                                      _isUploadingImage
-                                          ? const CupertinoActivityIndicator(
-                                            color: Colors.white,
-                                            radius: 9,
-                                          )
-                                          : const Icon(
-                                            CupertinoIcons.pencil,
-                                            color: Colors.white,
-                                            size: 17,
-                                          ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-
-                        const SizedBox(height: 16),
-
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 24),
-                          child: Text(
-                            name,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontFamily: TFonts.nunito,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 22,
-                              color: TColors.black,
-                            ),
-                          ),
-                        ),
-                        if (handle.isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 24),
-                            child: Text(
-                              handle,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontFamily: TFonts.nunito,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 15,
-                                color: TColors.darkGrey,
-                              ),
-                            ),
-                          ),
-                        ],
-
-                        const SizedBox(height: 20),
-
-                        // ── Plan status ───────────────────────────────────────────────
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color:
-                                isPro
-                                    ? const Color(0xFFF1F0FD)
-                                    : TColors.hammeSurface,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color:
-                                  isPro
-                                      ? const Color(0xFF9E57FF)
-                                      : TColors.grey,
-                              width: 1.5,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                isPro
-                                    ? CupertinoIcons.star_fill
-                                    : CupertinoIcons.star,
-                                size: 16,
-                                color:
-                                    isPro
-                                        ? const Color(0xFF9E57FF)
-                                        : TColors.darkGrey,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                isPro ? 'Pro Plan' : 'Free Plan',
-                                style: TextStyle(
-                                  fontFamily: TFonts.nunito,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 14,
-                                  color:
-                                      isPro
-                                          ? const Color(0xFF8B44FF)
-                                          : TColors.darkerGrey,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        const Spacer(),
-
-                        // ── Upgrade to Pro ────────────────────────────────────────────
-                        if (!isPro)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 24),
-                            child: GestureDetector(
-                              onTap: () => context.push('/pro'),
-                              child: Container(
-                                width: double.infinity,
-                                constraints: const BoxConstraints(
-                                  minHeight: 58,
-                                ),
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 12,
-                                ),
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(29),
-                                  gradient: const LinearGradient(
-                                    colors: [
-                                      Color(0xFF9E57FF),
-                                      Color(0xFF8B44FF),
-                                    ],
-                                  ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: const Color(
-                                        0xFF9E57FF,
-                                      ).withValues(alpha: 0.2),
-                                      blurRadius: 12,
-                                      offset: const Offset(0, 4),
-                                    ),
-                                  ],
-                                ),
-                                alignment: Alignment.center,
-                                child: const Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(
-                                      CupertinoIcons.star_fill,
-                                      color: Colors.white,
-                                      size: 20,
-                                    ),
-                                    SizedBox(width: 8),
-                                    Flexible(
-                                      child: Text(
-                                        'Upgrade to Pro',
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          fontFamily: TFonts.nunito,
-                                          fontSize: 18,
-                                          fontWeight: FontWeight.w900,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-
-                        if (AppConstants.showDeveloperLogoutButton) ...[
-                          const SizedBox(height: 16),
-                          TextButton.icon(
-                            onPressed:
-                                _isLoggingOut
-                                    ? null
-                                    : _logoutForOnboardingPreview,
-                            icon:
-                                _isLoggingOut
-                                    ? const SizedBox(
-                                      width: 16,
-                                      height: 16,
-                                      child: CupertinoActivityIndicator(
-                                        radius: 8,
-                                      ),
-                                    )
-                                    : const Icon(
-                                      CupertinoIcons.arrow_right_square,
-                                    ),
-                            label: Text(
-                              _isLoggingOut ? 'Logging out…' : 'Log out (dev)',
-                            ),
-                            style: TextButton.styleFrom(
-                              foregroundColor: TColors.darkGrey,
-                              textStyle: const TextStyle(
-                                fontFamily: TFonts.nunito,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                        ],
-
-                        const SizedBox(height: 32),
-                      ],
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48, maxWidth: 298),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          gradient: const LinearGradient(
+            colors: [Color(0xFFFF0085), Color(0xFFFF5452)],
+          ),
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(24),
+            onTap: () => openExternalLink(context, kHammeInstagramUrl),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Flexible(
+                    child: Text(
+                      'Follow us on instagram',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: TFonts.nunito,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 20,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
-                ),
+                  const SizedBox(width: 4),
+                  SvgPicture.asset(
+                    ProfileIcons.chevronRight,
+                    width: 22,
+                    height: 22,
+                  ),
+                ],
               ),
+            ),
+          ),
         ),
       ),
     );

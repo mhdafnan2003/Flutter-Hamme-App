@@ -39,7 +39,6 @@ class _PollMatchOverlayState extends State<PollMatchOverlay> {
     match: widget.match,
     currentUserImageUrl: widget.currentUserImageUrl,
     onDismiss: widget.onDismiss,
-    continueWhenUnavailable: true,
     showSafetyActions: false,
   );
 }

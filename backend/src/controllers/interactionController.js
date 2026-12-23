@@ -2,6 +2,7 @@ const interactionService = require('../services/interactionService');
 const appConfigService = require('../services/appConfigService');
 const blockService = require('../services/blockService');
 const reportService = require('../services/reportService');
+const senderHintsService = require('../services/senderHintsService');
 
 async function createInteraction(req, res) {
   const result = await interactionService.createInteraction({
@@ -16,6 +17,17 @@ async function createInteraction(req, res) {
 async function getMatches(req, res) {
   const matches = await interactionService.getMatchesForUser(req.auth.userId);
   return res.status(200).json({ matches });
+}
+
+// Pro "Sender hints" for an anonymous web-vote match. 403 with
+// details.code PRO_REQUIRED for a non-Pro owner; 404 for anyone else.
+async function getSenderHints(req, res) {
+  const hints = await senderHintsService.getSenderHintsForMatch({
+    userId: req.auth.userId,
+    matchId: req.params.matchId,
+  });
+  res.set('Cache-Control', 'no-store');
+  return res.status(200).json({ hints });
 }
 
 async function respondInteraction(req, res) {
@@ -135,6 +147,7 @@ async function blockInteractionSender(req, res) {
 module.exports = {
   createInteraction,
   getMatches,
+  getSenderHints,
   respondInteraction,
   getReceivedInteractions,
   createPendingInteraction,

@@ -6,6 +6,7 @@
 //   every report within 24 hours (remove the content + eject the user).
 // - Users: detail view, complimentary Pro grants, bans and account deletion.
 // - Play settings (app config), admin accounts and the activity (audit) log.
+// - Reminders: "Reminders to post" push settings (reminderService.js).
 // Served by routes/adminRoutes.js under a strict CSP (inline script/style only,
 // same-origin fetch only). Every API call sends the admin's session token as
 // `Authorization: Bearer`.
@@ -90,7 +91,13 @@ module.exports = `<!doctype html>
   .settings-row > div { flex:1; min-width:180px; }
   .number-input { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:10px; font-size:14px; }
   .hint { font-size:11px; color:var(--muted); margin-top:4px; }
-  #settingsStatus { font-size:13px; min-height:18px; margin-top:10px; }
+  #settingsStatus, #remindersStatus { font-size:13px; min-height:18px; margin-top:10px; }
+  .rem-variant { border:1px solid var(--line); border-radius:12px; padding:10px; margin-bottom:10px; display:flex; gap:10px; align-items:flex-start; }
+  .rem-variant .rem-fields { flex:1; display:flex; flex-direction:column; gap:6px; }
+  .rem-variant textarea { min-height:52px; }
+  .rem-toggle { display:flex; align-items:center; gap:8px; font-weight:700; margin-bottom:12px; }
+  .rem-toggle input { width:auto; }
+  .rem-lastrun { font-size:12px; color:var(--muted); margin-bottom:12px; }
 
   /* Moderation queue */
   .queue-intro { font-size:13px; color:#6b6b80; max-width:560px; }
@@ -308,6 +315,7 @@ module.exports = `<!doctype html>
     <button type="button" data-view="reports">Reports</button>
     <button type="button" data-view="users">Users</button>
     <button type="button" data-view="settings">Settings</button>
+    <button type="button" data-view="reminders">Reminders</button>
     <button type="button" data-view="admins" data-owner>Admins</button>
     <button type="button" data-view="activity" data-owner>Activity log</button>
   </nav>
@@ -470,6 +478,53 @@ module.exports = `<!doctype html>
     <div class="readonly-note" id="settingsReadonly" hidden>Only an owner can change these settings.</div>
   </section>
 
+  <section class="card" id="reminders" data-view-section="reminders" aria-labelledby="remindersTitle" hidden>
+    <div class="section-title" id="remindersTitle">🔔 Reminders to post</div>
+    <div class="hint" style="margin:-8px 0 12px;">Occasional push notifications that nudge people to share their poll link again. Tapping one opens the app's Share tab. People who turned off "Reminders to post" in the app never get them.</div>
+    <div class="rem-lastrun" id="remLastRun">Last run: &ndash;</div>
+    <label class="rem-toggle"><input type="checkbox" id="remEnabled" /> Send reminders</label>
+    <div class="field">
+      <label>Messages <span class="hint">(one is picked at random each time; title up to 60 characters, text up to 180)</span></label>
+      <div id="remVariants"></div>
+      <button type="button" class="btn-ghost btn-sm" id="remAddVariant">+ Add message</button>
+    </div>
+    <div class="settings-row" style="margin-top:12px;">
+      <div>
+        <label for="remFrequency">At most one every (days)</label>
+        <input id="remFrequency" class="number-input" type="number" min="1" max="60" />
+        <div class="hint">Per person.</div>
+      </div>
+      <div>
+        <label for="remWindowStart">Send from (hour, local time)</label>
+        <input id="remWindowStart" class="number-input" type="number" min="0" max="23" />
+        <div class="hint">0&ndash;23, in each person's own time zone.</div>
+      </div>
+      <div>
+        <label for="remWindowEnd">Until (hour, local time)</label>
+        <input id="remWindowEnd" class="number-input" type="number" min="1" max="24" />
+        <div class="hint">1&ndash;24. A start later than the end wraps past midnight.</div>
+      </div>
+    </div>
+    <div class="settings-row" style="margin-top:12px;">
+      <div>
+        <label for="remInactive">Only people with no reactions for (days)</label>
+        <input id="remInactive" class="number-input" type="number" min="0" max="365" />
+        <div class="hint">0 = everyone who is due. The server can't see shares, so this uses reactions received.</div>
+      </div>
+      <div>
+        <label for="remFallbackOffset">Time zone when unknown</label>
+        <select id="remFallbackOffset"></select>
+        <div class="hint">Newer app versions send their time zone; this is used for the rest.</div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:14px;">
+      <button type="button" class="btn-primary" id="saveReminders">Save reminders</button>
+      <button type="button" class="btn-ghost" id="runReminders">Run now</button>
+    </div>
+    <div id="remindersStatus" aria-live="polite"></div>
+    <div class="readonly-note" id="remindersReadonly" hidden>Only an owner can change reminders.</div>
+  </section>
+
   <section class="card" id="admins" data-view-section="admins" aria-labelledby="adminsTitle" hidden>
     <div class="toolbar">
       <div>
@@ -500,6 +555,7 @@ module.exports = `<!doctype html>
           <option value="user.">Users</option>
           <option value="report.">Reports</option>
           <option value="config.">Settings</option>
+          <option value="reminders.">Reminders</option>
           <option value="admin.">Admin accounts</option>
           <option value="revenue.">Money</option>
         </select>
@@ -1391,7 +1447,7 @@ module.exports = `<!doctype html>
   });
 
   // ── Sign-in & navigation ──────────────────────────────────────────────────
-  var VIEWS = ['overview', 'money', 'reports', 'users', 'settings', 'admins', 'activity'];
+  var VIEWS = ['overview', 'money', 'reports', 'users', 'settings', 'reminders', 'admins', 'activity'];
   var OWNER_VIEWS = { money: true, admins: true, activity: true };
   var VIEW_LOADERS = {
     overview: function () { loadOverview(); },
@@ -1399,6 +1455,7 @@ module.exports = `<!doctype html>
     reports: function () { loadReports(); },
     users: function () { load(); },
     settings: function () { loadSettings(); },
+    reminders: function () { loadReminders(); },
     admins: function () { loadAdmins(); },
     activity: function () { loadActivity(); }
   };
@@ -1435,6 +1492,10 @@ module.exports = `<!doctype html>
     $('saveSettings').hidden = !isOwner();
     $('cardLimit').disabled = !isOwner();
     $('cooldownMinutes').disabled = !isOwner();
+    $('remindersReadonly').hidden = isOwner();
+    $('saveReminders').hidden = !isOwner();
+    $('runReminders').hidden = !isOwner();
+    $('remAddVariant').hidden = !isOwner();
     refreshCounters();
     showView((location.hash || '').slice(1) || 'overview', true);
   }
@@ -1649,6 +1710,166 @@ module.exports = `<!doctype html>
       setSettingsStatus('Settings saved!', 'ok');
     } catch (e) {
       setSettingsStatus(e.message, 'err');
+    }
+  });
+
+  // ── Reminders to post ─────────────────────────────────────────────────────
+  var REMINDER_SKIPS = {
+    disabled: 'reminders are off',
+    no_messages: 'no messages',
+    push_not_configured: 'push is not configured on the server',
+    outside_window: 'it is outside the send window everywhere'
+  };
+
+  function setRemindersStatus(msg, kind) {
+    var el = $('remindersStatus');
+    el.textContent = msg || '';
+    el.className = kind || '';
+  }
+
+  function fmtOffset(minutes) {
+    var sign = minutes < 0 ? '\u2212' : '+';
+    var abs = Math.abs(minutes);
+    var h = Math.floor(abs / 60);
+    var m = abs % 60;
+    return 'UTC' + sign + (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+  }
+
+  (function fillOffsets() {
+    var sel = $('remFallbackOffset');
+    for (var o = -720; o <= 840; o += 15) {
+      var opt = document.createElement('option');
+      opt.value = String(o);
+      opt.textContent = fmtOffset(o);
+      sel.appendChild(opt);
+    }
+  })();
+
+  function addVariantRow(v) {
+    var row = document.createElement('div');
+    row.className = 'rem-variant';
+    var fields = document.createElement('div');
+    fields.className = 'rem-fields';
+    var title = document.createElement('input');
+    title.type = 'text';
+    title.maxLength = 60;
+    title.placeholder = 'Title';
+    title.setAttribute('aria-label', 'Message title');
+    title.className = 'rem-title';
+    title.value = (v && v.title) || '';
+    var body = document.createElement('textarea');
+    body.maxLength = 180;
+    body.rows = 2;
+    body.placeholder = 'Text';
+    body.setAttribute('aria-label', 'Message text');
+    body.className = 'rem-body';
+    body.value = (v && v.body) || '';
+    fields.appendChild(title);
+    fields.appendChild(body);
+    row.appendChild(fields);
+    var remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'btn-ghost btn-sm';
+    remove.textContent = 'Remove';
+    remove.addEventListener('click', function () { row.remove(); });
+    row.appendChild(remove);
+    if (!isOwner()) {
+      title.disabled = true;
+      body.disabled = true;
+      remove.hidden = true;
+    }
+    $('remVariants').appendChild(row);
+  }
+
+  function renderLastRun(run) {
+    var el = $('remLastRun');
+    if (!run || !run.at) { el.textContent = 'Last run: never'; return; }
+    var text = 'Last run: ' + fmtDate(run.at) + (run.trigger === 'admin' ? ' (run by an admin)' : '') + ' \u00b7 ';
+    if (run.skipped) text += 'nothing sent: ' + (REMINDER_SKIPS[run.skipped] || run.skipped);
+    else text += fmtInt(run.sent) + ' sent' + (run.stoppedEarly ? ' (stopped early; the rest go next hour)' : '');
+    el.textContent = text;
+  }
+
+  function renderReminders(data) {
+    var s = data.settings || {};
+    $('remEnabled').checked = !!s.enabled;
+    $('remVariants').innerHTML = '';
+    (s.variants || []).forEach(addVariantRow);
+    $('remFrequency').value = s.frequencyDays;
+    $('remWindowStart').value = s.windowStartHour;
+    $('remWindowEnd').value = s.windowEndHour;
+    $('remInactive').value = s.inactiveDays;
+    $('remFallbackOffset').value = String(s.fallbackUtcOffsetMinutes);
+    var editable = isOwner();
+    ['remEnabled', 'remFrequency', 'remWindowStart', 'remWindowEnd', 'remInactive', 'remFallbackOffset'].forEach(function (id) {
+      $(id).disabled = !editable;
+    });
+    renderLastRun(data.lastRun);
+  }
+
+  async function loadReminders() {
+    if (!signedIn()) return;
+    setRemindersStatus('Loading…');
+    try {
+      renderReminders(await api('/reminders'));
+      setRemindersStatus('');
+    } catch (e) {
+      setRemindersStatus(e.message, 'err');
+    }
+  }
+
+  $('remAddVariant').addEventListener('click', function () {
+    if ($('remVariants').children.length >= 20) { setRemindersStatus('Up to 20 messages.', 'err'); return; }
+    addVariantRow(null);
+  });
+
+  $('saveReminders').addEventListener('click', async function () {
+    if (!isOwner()) { setRemindersStatus('Only an owner can change reminders.', 'err'); return; }
+    var variants = [];
+    var incomplete = false;
+    each($('remVariants').querySelectorAll('.rem-variant'), function (row) {
+      var title = row.querySelector('.rem-title').value.trim();
+      var body = row.querySelector('.rem-body').value.trim();
+      if (!title && !body) return;
+      if (!title || !body) { incomplete = true; return; }
+      variants.push({ title: title, body: body });
+    });
+    if (incomplete) { setRemindersStatus('Every message needs a title and a text.', 'err'); return; }
+    var payload = {
+      enabled: $('remEnabled').checked,
+      variants: variants,
+      frequencyDays: parseInt($('remFrequency').value, 10),
+      windowStartHour: parseInt($('remWindowStart').value, 10),
+      windowEndHour: parseInt($('remWindowEnd').value, 10),
+      inactiveDays: parseInt($('remInactive').value, 10) || 0,
+      fallbackUtcOffsetMinutes: parseInt($('remFallbackOffset').value, 10)
+    };
+    if (payload.enabled && !variants.length) { setRemindersStatus('Add at least one message before turning reminders on.', 'err'); return; }
+    if (!(payload.frequencyDays >= 1 && payload.frequencyDays <= 60)) { setRemindersStatus('Frequency must be 1\u201360 days.', 'err'); return; }
+    if (!(payload.windowStartHour >= 0 && payload.windowStartHour <= 23)) { setRemindersStatus('The start hour must be 0\u201323.', 'err'); return; }
+    if (!(payload.windowEndHour >= 1 && payload.windowEndHour <= 24)) { setRemindersStatus('The end hour must be 1\u201324.', 'err'); return; }
+    if (payload.windowStartHour === payload.windowEndHour % 24) { setRemindersStatus('The start and end hours must differ.', 'err'); return; }
+    if (!(payload.inactiveDays >= 0 && payload.inactiveDays <= 365)) { setRemindersStatus('The reactions filter must be 0\u2013365 days.', 'err'); return; }
+    setRemindersStatus('Saving…');
+    try {
+      renderReminders(await api('/reminders', { method: 'PUT', body: JSON.stringify(payload) }));
+      setRemindersStatus('Reminders saved!', 'ok');
+    } catch (e) {
+      setRemindersStatus(e.message, 'err');
+    }
+  });
+
+  $('runReminders').addEventListener('click', async function () {
+    if (!isOwner()) return;
+    if (!window.confirm('Send reminders now to everyone who is due one? People who got one recently, or for whom it is outside the send window, are skipped.')) return;
+    setRemindersStatus('Running…');
+    try {
+      var d = await api('/reminders/run', { method: 'POST' });
+      var r = d.result || {};
+      renderLastRun(r);
+      setRemindersStatus(r.skipped ? 'Nothing sent: ' + (REMINDER_SKIPS[r.skipped] || r.skipped) + '.' : fmtInt(r.sent) + ' sent.', r.skipped ? '' : 'ok');
+    } catch (e) {
+      setRemindersStatus(e.message, 'err');
     }
   });
 
@@ -2338,6 +2559,8 @@ module.exports = `<!doctype html>
     'report.remove_and_ban': 'Removed & banned',
     'report.dismiss': 'Dismissed report',
     'config.update': 'Changed settings',
+    'reminders.update': 'Changed reminders',
+    'reminders.run': 'Ran reminders',
     'revenue.sync': 'Synced payments'
   };
 

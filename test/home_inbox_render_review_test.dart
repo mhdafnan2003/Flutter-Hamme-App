@@ -80,15 +80,9 @@ void main() {
         false,
       ),
       (
-        'story-instagram-1080',
+        'story-1080',
         const Size(1080, 1920),
         const StoryExportWidget(draft: OnboardingDraft()),
-        false,
-      ),
-      (
-        'story-snapchat-1080',
-        const Size(1080, 1920),
-        const StoryExportWidget(draft: OnboardingDraft(), showBrandLink: true),
         false,
       ),
     ];
@@ -150,7 +144,6 @@ void main() {
           'assets/icons/emoji_frenemy.png',
           'assets/icons/emoji_monkey.png',
           'assets/icons/copy.png',
-          'assets/images/placelink.png',
         ]) {
           await precacheImage(AssetImage(path), key.currentContext!);
         }

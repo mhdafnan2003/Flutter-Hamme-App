@@ -1,10 +1,10 @@
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../providers/settings_providers.dart';
+import '../../../profile/presentation/utils/profile_icons.dart';
 import '../widgets/settings_page_scaffold.dart';
 
 class NotificationsSettingsScreen extends ConsumerStatefulWidget {
@@ -22,9 +22,7 @@ class _NotificationsSettingsScreenState
     super.initState();
     // The server decides which pushes are sent, and another device may have
     // changed the settings since they were saved here.
-    unawaited(
-      ref.read(notificationSettingsProvider.notifier).syncWithServer(),
-    );
+    unawaited(ref.read(notificationSettingsProvider.notifier).syncWithServer());
   }
 
   @override
@@ -35,42 +33,63 @@ class _NotificationsSettingsScreenState
     return SettingsPageScaffold(
       title: 'Notifications',
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 28, 20, 40),
+        padding: const EdgeInsets.fromLTRB(20, 13, 20, 40),
         children: [
-          SettingsSection(
-            title: 'Notify me about',
-            icon: CupertinoIcons.bell_fill,
-            children: [
-              SettingsTile(
-                icon: CupertinoIcons.heart_fill,
-                title: 'New matches',
-                subtitle: 'When you and someone else match',
-                trailing: Switch.adaptive(
-                  value: settings.matches,
-                  onChanged: controller.setMatches,
-                ),
+          Material(
+            color: SettingsColors.card(context),
+            borderRadius: BorderRadius.circular(20),
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Column(
+                children: [
+                  _SwitchRow(
+                    svgAsset: ProfileIcons.message,
+                    title: 'Reminders to post',
+                    value: settings.reminders,
+                    onChanged: controller.setReminders,
+                  ),
+                  // Match notifications follow this switch too.
+                  _SwitchRow(
+                    svgAsset: ProfileIcons.messageWrite,
+                    title: 'New reactions',
+                    value: settings.messages,
+                    onChanged: controller.setNewReactions,
+                  ),
+                ],
               ),
-              SettingsTile(
-                icon: CupertinoIcons.chat_bubble_fill,
-                title: 'Messages',
-                subtitle: 'New activity in your inbox',
-                trailing: Switch.adaptive(
-                  value: settings.messages,
-                  onChanged: controller.setMessages,
-                ),
-              ),
-              SettingsTile(
-                icon: CupertinoIcons.clock_fill,
-                title: 'Reminders',
-                subtitle: 'Occasional reminders from Hamme',
-                trailing: Switch.adaptive(
-                  value: settings.reminders,
-                  onChanged: controller.setReminders,
-                ),
-              ),
-            ],
+            ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _SwitchRow extends StatelessWidget {
+  const _SwitchRow({
+    required this.svgAsset,
+    required this.title,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String svgAsset;
+  final String title;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8.5),
+        child: SettingsTile(
+          svgAsset: svgAsset,
+          title: title,
+          onTap: () => onChanged(!value),
+          trailing: SettingsSwitch(value: value, onChanged: onChanged),
+        ),
       ),
     );
   }

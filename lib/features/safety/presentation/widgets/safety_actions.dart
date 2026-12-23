@@ -67,6 +67,61 @@ Future<void> showSafetyActions(
   );
   if (action == null || !navigator.mounted) return;
 
+  await _runAction(
+    action,
+    controller: controller,
+    navigator: navigator,
+    messenger: messenger,
+    target: target,
+    onRemoved: onRemoved,
+  );
+}
+
+/// Runs the "Report…" flow for [target] straight away, without the action
+/// sheet: the same report sheet, server call and confirmation as
+/// [showSafetyActions]. Used where Report has its own button (Sender hints).
+Future<void> reportSafetyTarget(
+  BuildContext context,
+  SafetyTarget target, {
+  VoidCallback? onRemoved,
+}) => _runDirect(context, _SafetyAction.report, target, onRemoved);
+
+/// Runs the "Block…" flow for [target] straight away: the same confirmation,
+/// retry and server call as [showSafetyActions].
+Future<void> blockSafetyTarget(
+  BuildContext context,
+  SafetyTarget target, {
+  VoidCallback? onRemoved,
+}) => _runDirect(context, _SafetyAction.block, target, onRemoved);
+
+Future<void> _runDirect(
+  BuildContext context,
+  _SafetyAction action,
+  SafetyTarget target,
+  VoidCallback? onRemoved,
+) {
+  final controller = ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(safetyControllerProvider.notifier);
+  return _runAction(
+    action,
+    controller: controller,
+    navigator: Navigator.of(context, rootNavigator: true),
+    messenger: ScaffoldMessenger.maybeOf(context),
+    target: target,
+    onRemoved: onRemoved,
+  );
+}
+
+Future<void> _runAction(
+  _SafetyAction action, {
+  required SafetyController controller,
+  required NavigatorState navigator,
+  required ScaffoldMessengerState? messenger,
+  required SafetyTarget target,
+  VoidCallback? onRemoved,
+}) async {
   switch (action) {
     case _SafetyAction.hide:
       final outcome = await _runWithRetry(

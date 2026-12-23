@@ -113,7 +113,10 @@ void main() {
         matching: find.byType(Image),
       ),
     );
-    expect(icon.image, const AssetImage('assets/icons/insta-outline-white.png'));
+    expect(
+      icon.image,
+      const AssetImage('assets/icons/insta-outline-white.png'),
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -127,7 +130,10 @@ void main() {
         matching: find.byType(Image),
       ),
     );
-    expect(icon.image, const AssetImage('assets/icons/insta-outline-white.png'));
+    expect(
+      icon.image,
+      const AssetImage('assets/icons/insta-outline-white.png'),
+    );
   });
 
   testWidgets('keeps anonymous profiles hidden and offers no Reply', (
@@ -179,7 +185,10 @@ void main() {
         matching: find.byType(Image),
       ),
     );
-    expect(icon.image, const AssetImage('assets/icons/insta-outline-white.png'));
+    expect(
+      icon.image,
+      const AssetImage('assets/icons/insta-outline-white.png'),
+    );
   });
 
   testWidgets('empty Instagram handle falls back to registered Snapchat', (
@@ -204,7 +213,7 @@ void main() {
     );
     expect(icon.image, const AssetImage('assets/icons/snap-fill.png'));
   });
-  testWidgets('anonymous Reply matches its distinct Figma card position', (
+  testWidgets('anonymous match offers Reveal instead of Reply (design l4nUs)', (
     tester,
   ) async {
     await pumpReply(
@@ -212,8 +221,25 @@ void main() {
       const Size(393, 852),
       match: testAnonymousMatch('a1'),
     );
-    expect(tester.getRect(find.byType(MatchAvatarPair)).top, closeTo(248, 0.1));
+    // Same column as a named match: the Reveal pill takes Reply's place.
+    final card = tester.getRect(find.byKey(const Key('match-reply-card')));
+    final hints = tester.getRect(find.byKey(const Key('reveal-button')));
     expect(find.text('Reply'), findsNothing);
+    expect(find.text('Reveal'), findsOneWidget);
+    expect(find.text('See hints'), findsNothing);
+    expect(find.text('PRO'), findsNothing);
+    expect(find.byKey(const Key('anonymous-avatar-blur')), findsOneWidget);
+    expect(hints.left, closeTo(32, 0.1));
+    expect(hints.width, closeTo(329, 0.1));
+    expect(hints.height, closeTo(62, 0.1));
+    expect(hints.top - card.bottom, closeTo(48, 0.1));
+    expect(hints.bottom, lessThanOrEqualTo(852 - 34));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('named matches never show Reveal', (tester) async {
+    await pumpReply(tester, const Size(393, 852));
+    expect(find.byKey(const Key('reveal-button')), findsNothing);
+    expect(find.byKey(const Key('anonymous-avatar-blur')), findsNothing);
   });
 }

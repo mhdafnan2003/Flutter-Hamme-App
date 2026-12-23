@@ -24,6 +24,9 @@ const isPrivateNetworkDevOrigin = (origin) =>
 // and therefore a single rate-limit bucket. Set TRUST_PROXY=false only when
 // the API is exposed directly.
 app.set('trust proxy', process.env.TRUST_PROXY === 'false' ? false : 1);
+// On Railway that single hop is not enough: X-Real-IP holds the visitor.
+// Must run before the rate limiters and routes.
+app.use(require('./middleware/clientIp').clientIp());
 
 app.use(
   helmet({

@@ -14,6 +14,8 @@ const _reminderNotificationsKey = 'settings_reminder_notifications';
 // The account whose notification change hasn't reached the server yet.
 const _notificationsPendingUserKey = 'settings_notifications_pending_user';
 
+/// The app's theme mode: the choice saved by the former Appearance screen,
+/// else the system setting. (There is no in-app control any more.)
 class ThemeModeController extends StateNotifier<ThemeMode> {
   ThemeModeController() : super(ThemeMode.system) {
     _load();
@@ -21,17 +23,12 @@ class ThemeModeController extends StateNotifier<ThemeMode> {
 
   Future<void> _load() async {
     final preferences = await SharedPreferences.getInstance();
+    if (!mounted) return;
     state = switch (preferences.getString(_themeModeKey)) {
       'light' => ThemeMode.light,
       'dark' => ThemeMode.dark,
       _ => ThemeMode.system,
     };
-  }
-
-  Future<void> setThemeMode(ThemeMode mode) async {
-    state = mode;
-    final preferences = await SharedPreferences.getInstance();
-    await preferences.setString(_themeModeKey, mode.name);
   }
 }
 
@@ -98,6 +95,11 @@ class NotificationSettingsController
   Future<void> setMessages(bool value) => _update({'messages': value});
 
   Future<void> setReminders(bool value) => _update({'reminders': value});
+
+  /// "New reactions": new votes (`messages`) and, as the user decided,
+  /// match notifications (`matches`) follow the same switch.
+  Future<void> setNewReactions(bool value) =>
+      _update({'messages': value, 'matches': value});
 
   /// Shows the server's settings (they may have been changed on another
   /// device), or first sends a change that couldn't reach the server earlier.

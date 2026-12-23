@@ -25,7 +25,6 @@ class SharePlayingScreen extends ConsumerStatefulWidget {
   ConsumerState<SharePlayingScreen> createState() => _SharePlayingScreenState();
 
   static const double _storyPixelRatio = 1.0;
-  static const Size _storyCanvasSize = Size(1080, 1920);
   static const MethodChannel _storyChannel = MethodChannel('hamme/share_story');
 
   static Future<void> shareStory(
@@ -36,13 +35,9 @@ class SharePlayingScreen extends ConsumerStatefulWidget {
     try {
       final draft =
           ref.read(onboardingDraftProvider).value ?? const OnboardingDraft();
-      final imageBytes = await _captureStoryFromHiddenOverlay(
-        context,
-        draft,
-        // Instagram needs a place for the user-added link sticker; Snapchat's
-        // Figma template shows the brand link on the shared image.
-        showBrandLink: platform == 'snapchat',
-      );
+      // Instagram and Snapchat share the same artwork: both leave a place
+      // for the user to add the link sticker.
+      final imageBytes = await _captureStoryFromHiddenOverlay(context, draft);
 
       final timestamp = DateTime.now().millisecondsSinceEpoch;
       final tempDirectory = await getTemporaryDirectory();
@@ -58,20 +53,19 @@ class SharePlayingScreen extends ConsumerStatefulWidget {
 
       if (platform == 'snapchat') {
         try {
-          if (Platform.isAndroid) {
-            final isInstalled =
-                await _storyChannel.invokeMethod<bool>('isSnapchatInstalled') ??
-                false;
-            if (isInstalled) {
-              final launchResult = await _storyChannel.invokeMethod<String>(
-                'shareToSnapchatStory',
-                {'imagePath': tempPath, 'attributionUrl': shareLink},
-              );
-              if (launchResult == 'SUCCESS') return;
-            }
+          final isInstalled =
+              await _storyChannel.invokeMethod<bool>('isSnapchatInstalled') ??
+              false;
+          if (isInstalled) {
+            // Snap Creative Kit opens the image in Snapchat's Preview editor.
+            final launchResult = await _storyChannel.invokeMethod<String>(
+              'shareToSnapchatStory',
+              {'imagePath': tempPath, 'attributionUrl': shareLink},
+            );
+            if (launchResult == 'SUCCESS') return;
           }
-          // iOS has no Snapchat story API without Snap Kit, so use the share
-          // sheet. Share the image alone: bundling text makes Snapchat's share
+          // Snapchat missing or Creative Kit unavailable: use the share sheet.
+          // On iOS share the image alone: bundling text makes Snapchat's share
           // extension treat it as a link. The link is already on the clipboard.
           if (!context.mounted) return;
           await SharePlus.instance.share(
@@ -128,9 +122,8 @@ class SharePlayingScreen extends ConsumerStatefulWidget {
 
 Future<Uint8List> _captureStoryFromHiddenOverlay(
   BuildContext context,
-  OnboardingDraft draft, {
-  required bool showBrandLink,
-}) async {
+  OnboardingDraft draft,
+) async {
   final boundaryKey = GlobalKey();
   final exportRootKey = GlobalKey();
   final completer = Completer<void>();
@@ -143,28 +136,17 @@ Future<Uint8List> _captureStoryFromHiddenOverlay(
           child: RepaintBoundary(
             key: boundaryKey,
             child: SizedBox(
-              width: SharePlayingScreen._storyCanvasSize.width,
-              height: SharePlayingScreen._storyCanvasSize.height,
-              child: StoryExportWidget(
-                key: exportRootKey,
-                draft: draft,
-                showBrandLink: showBrandLink,
-              ),
+              width: StoryExportWidget.canvasSize.width,
+              height: StoryExportWidget.canvasSize.height,
+              child: StoryExportWidget(key: exportRootKey, draft: draft),
             ),
           ),
         ),
   );
 
-  // Download the profile photo first so it is not blank in the capture.
-  final profileImageUrl = draft.profileImageUrl;
-  if (profileImageUrl != null && profileImageUrl.isNotEmpty) {
-    try {
-      await precacheImage(
-        NetworkImage(profileImageUrl),
-        context,
-      ).timeout(const Duration(seconds: 5));
-    } catch (_) {}
-  }
+  // Load the profile photo and the artwork's assets first so none of them is
+  // blank in the capture.
+  await StoryExportWidget.precacheAssets(context, draft);
   if (!context.mounted) throw StateError('Share context is no longer mounted.');
 
   Overlay.of(context, rootOverlay: true).insert(entry);
@@ -220,350 +202,437 @@ class _SharePlayingScreenState extends ConsumerState<SharePlayingScreen> {
   }
 }
 
-/// Figma story artwork fitted uniformly onto an Instagram/Snapchat 9:16 canvas.
+/// Story artwork from the design "iPhone 16 - 206" (393x852), drawn on a
+/// 1080x1920 (9:16) canvas: the blurred DP fills the whole canvas and the
+/// design's content is scaled uniformly to the canvas height and centred.
 class StoryExportWidget extends StatelessWidget {
   final OnboardingDraft draft;
-  final bool showBrandLink;
-  const StoryExportWidget({
-    super.key,
-    required this.draft,
-    this.showBrandLink = false,
-  });
 
-  // Keep Figma's 360x800 composition uniformly scaled on the 9:16 canvas.
-  static const double _avatarSize = 300;
-  static const double _contentWidth = 840;
+  /// The DP to draw; defaults to the draft's uploaded photo.
+  final ImageProvider? profileImage;
+
+  const StoryExportWidget({super.key, required this.draft, this.profileImage});
+
+  static ImageProvider? _draftPhoto(OnboardingDraft draft) {
+    final url = draft.profileImageUrl;
+    return url != null && url.isNotEmpty ? NetworkImage(url) : null;
+  }
+
+  static const Size canvasSize = Size(1080, 1920);
+  static const Size designSize = Size(393, 852);
+  static const double _scale = 1920 / 852;
+
+  static const String arrowsAsset = 'assets/images/story_arrows_up.svg';
+  static const String linkIconAsset =
+      'assets/images/story_link_sticker_icon.svg';
+
+  /// Loads the images and vector assets the story draws, so none of them is
+  /// blank when the hidden overlay is captured.
+  static Future<void> precacheAssets(
+    BuildContext context,
+    OnboardingDraft draft,
+  ) async {
+    final tasks = <Future<void>>[
+      for (final path in [arrowsAsset, linkIconAsset])
+        () async {
+          final loader = SvgAssetLoader(path);
+          await svg.cache.putIfAbsent(
+            loader.cacheKey(null),
+            () => loader.loadBytes(null),
+          );
+        }(),
+      precacheImage(const AssetImage(TImages.emojiMonkey), context),
+    ];
+    final photo = _draftPhoto(draft);
+    if (photo != null) tasks.add(precacheImage(photo, context));
+    await Future.wait(
+      tasks.map((task) => task.catchError((Object _) {})),
+    ).timeout(const Duration(seconds: 5), onTimeout: () => const []);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final profileImageUrl = draft.profileImageUrl;
-    final hasProfileImage =
-        profileImageUrl != null && profileImageUrl.isNotEmpty;
-
-    const avatarFallback = ColoredBox(
-      color: Color(0xFFB99BFF),
-      child: Center(
-        child: Icon(
-          CupertinoIcons.person_solid,
-          size: 130,
-          color: Colors.white,
-        ),
-      ),
-    );
+    final photo = profileImage ?? _draftPhoto(draft);
+    final name = draft.name?.trim() ?? '';
 
     // The story is captured in an overlay with no Material ancestor, so give
     // it a text style; otherwise Flutter's yellow debug underline shows.
     return DefaultTextStyle(
       style: const TextStyle(decoration: TextDecoration.none),
-      child: Container(
-        width: 1080,
-        height: 1920,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF9E6EFE), Color(0xFF7737FD)],
-          ),
-        ),
-        child: FittedBox(
-          fit: BoxFit.contain,
-          child: SizedBox(
-            width: 1080,
-            height: 2400,
-            child: Column(
-              children: [
-                const SizedBox(height: 303),
-                // The card covers the bottom of the avatar's white ring, so the
-                // two white shapes join into one.
-                SizedBox(
-                  width: _contentWidth,
-                  height: _avatarSize + 108 - 15,
-                  child: Stack(
-                    alignment: Alignment.topCenter,
-                    children: [
-                      // Shadows first, so neither white shape casts onto the other
-                      // and the ring and card read as one joined shape.
-                      Container(
-                        width: _avatarSize,
-                        height: _avatarSize,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.25),
-                              blurRadius: 12,
-                              offset: const Offset(0, 12),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Positioned(
-                        bottom: 0,
-                        left: 0,
-                        right: 0,
-                        child: Container(
-                          height: 108,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(36),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.25),
-                                blurRadius: 12,
-                                offset: const Offset(0, 12),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      Container(
-                        width: _avatarSize,
-                        height: _avatarSize,
-                        padding: const EdgeInsets.all(15),
-                        decoration: const BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.white,
-                        ),
-                        child: ClipOval(
-                          child:
-                              hasProfileImage
-                                  ? Image.network(
-                                    profileImageUrl,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, _, _) => avatarFallback,
-                                  )
-                                  : avatarFallback,
-                        ),
-                      ),
-                      Positioned(
-                        bottom: 0,
-                        left: 0,
-                        right: 0,
-                        child: Container(
-                          height: 108,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(36),
-                          ),
-                          child: const Text(
-                            'What do you think of me?',
-                            style: TextStyle(
-                              fontFamily: TFonts.nunito,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 54,
-                              height: 25 / 18,
-                              color: Colors.black,
-                              decoration: TextDecoration.none,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+      child: SizedBox(
+        width: canvasSize.width,
+        height: canvasSize.height,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            const _StoryFallbackBackground(),
+            if (photo != null)
+              ClipRect(
+                child: ImageFiltered(
+                  // Design: layer blur 7 on the 393pt frame, scaled up.
+                  imageFilter: ui.ImageFilter.blur(
+                    sigmaX: 7 * _scale,
+                    sigmaY: 7 * _scale,
+                    tileMode: TileMode.clamp,
+                  ),
+                  child: Image(
+                    image: photo,
+                    key: const Key('story-background-photo'),
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => const _StoryFallbackBackground(),
                   ),
                 ),
-                const SizedBox(height: 24),
-                // Anonymous Text
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Image.asset(TImages.emojiMonkey, width: 48, height: 48),
-                    const SizedBox(width: 12),
-                    Text(
-                      'send anonymously',
-                      style: TextStyle(
-                        fontFamily: TFonts.nunito,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 42,
-                        height: 19 / 14,
-                        color: const Color(0xFFEAE7E7),
-                        decoration: TextDecoration.none,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                // Buttons
-                const _StoryButton(
-                  text: 'Friend',
-                  emojiPath: TImages.emojiFriend,
-                  colors: [Color(0xFF00CCFE), Color(0xFF005EFB)],
-                ),
-                const SizedBox(height: 24),
-                const _StoryButton(
-                  text: 'Crush',
-                  emojiPath: TImages.emojiCrush,
-                  colors: [Color(0xFFCE58E6), Color(0xFFFE3B9D)],
-                ),
-                const SizedBox(height: 24),
-                const _StoryButton(
-                  text: 'Frenemy',
-                  emojiPath: TImages.emojiFrenemy,
-                  colors: [Color(0xFFBBADED), Color(0xFF50528D)],
-                ),
-                const SizedBox(height: 96),
-                SizedBox(
-                  width: 480,
-                  height: 493,
-                  child: Stack(
-                    children: [
-                      Positioned.fill(
-                        child: Image.asset(
-                          'assets/images/placelink.png',
-                          fit: BoxFit.fill,
-                        ),
-                      ),
-                      if (showBrandLink)
-                        Positioned(
-                        left: 24,
-                          top: 150,
-                          child: Container(
-                            width: 435,
-                            height: 144,
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(27),
-                            ),
-                            child: Padding(
-                            padding: const EdgeInsets.only(left: 96),
-                              child: Row(
-                                children: [
-                                  SizedBox(
-                                    width: 66,
-                                    height: 72,
-                                    child: Center(
-                                      child: Transform.scale(
-                                        scale: 3,
-                                        child: SvgPicture.asset(
-                                          'assets/images/story_link_icon.svg',
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 3),
-                                  SizedBox(
-                                    width: 225,
-                                    child: FittedBox(
-                                      alignment: Alignment.centerLeft,
-                                      fit: BoxFit.scaleDown,
-                                      child: const Text(
-                                        'HAMME.LINK',
-                                        style: TextStyle(
-                                          fontFamily: TFonts.nunito,
-                                          fontWeight: FontWeight.w500,
-                                          fontSize: 36,
-                                          height: 1,
-                                          color: Colors.black,
-                                          decoration: TextDecoration.none,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
+              ),
+            Center(
+              child: SizedBox(
+                width: designSize.width * _scale,
+                height: canvasSize.height,
+                child: FittedBox(
+                  fit: BoxFit.contain,
+                  child: SizedBox.fromSize(
+                    size: designSize,
+                    child: _StoryContent(name: name, photo: photo),
                   ),
                 ),
-                const SizedBox(height: 74),
-                // Footer
-                SizedBox(
-                  width: 264,
-                  height: 99,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Text(
-                        'Hamme',
-                        style: TextStyle(
-                          fontFamily: TFonts.nunito,
-                          fontSize: 72,
-                          fontWeight: FontWeight.w800,
-                          height: 33 / 24,
-                          foreground:
-                              Paint()
-                                ..style = PaintingStyle.stroke
-                                ..strokeWidth = 12
-                                ..color = Colors.black,
-                        ),
-                      ),
-                      const Text(
-                        'Hamme',
-                        style: TextStyle(
-                          fontFamily: TFonts.nunito,
-                          fontSize: 72,
-                          fontWeight: FontWeight.w800,
-                          height: 33 / 24,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Text(
-                  'play games  &  meet people',
-                  style: TextStyle(
-                    fontFamily: TFonts.schibstedGrotesk,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 36,
-                    height: 15 / 12,
-                    letterSpacing: -2.16,
-                    color: Colors.white,
-                    decoration: TextDecoration.none,
-                  ),
-                ),
-                const Spacer(),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _StoryButton extends StatelessWidget {
-  final String text;
-  final String emojiPath;
-  final List<Color> colors;
+class _StoryFallbackBackground extends StatelessWidget {
+  const _StoryFallbackBackground();
 
-  const _StoryButton({
-    required this.text,
-    required this.emojiPath,
-    required this.colors,
-  });
+  @override
+  Widget build(BuildContext context) {
+    // Without a photo, a deep brand-purple gradient keeps the lighter purple
+    // card and the white text readable.
+    return const DecoratedBox(
+      key: Key('story-fallback-background'),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF7737FD), Color(0xFF4A1FB0), Color(0xFF22104F)],
+        ),
+      ),
+    );
+  }
+}
+
+/// The design's foreground, laid out in its 393x852 coordinates.
+class _StoryContent extends StatelessWidget {
+  final String name;
+  final ImageProvider? photo;
+  const _StoryContent({required this.name, required this.photo});
+
+  static const double _frameWidth = 393;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(
+          left: 24,
+          top: 186,
+          child: _StoryProfileCard(name: name, photo: photo),
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          top: 430,
+          height: 19,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 2, bottom: 1),
+                child: Image.asset(TImages.emojiMonkey, width: 16, height: 16),
+              ),
+              const SizedBox(width: 4),
+              const Text(
+                'send anonymously',
+                style: TextStyle(
+                  fontFamily: TFonts.nunito,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 14,
+                  height: 19 / 14,
+                  color: Colors.white,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const Positioned(left: 134, top: 474, child: _StoryTapToPlay()),
+        const Positioned(left: 122, top: 525, child: _StoryLinkPlaceholder()),
+        Positioned(
+          left: 113,
+          top: 581,
+          width: 167.5722,
+          height: 62.2822,
+          child: SvgPicture.asset(
+            StoryExportWidget.arrowsAsset,
+            key: const Key('story-arrows'),
+            fit: BoxFit.fill,
+          ),
+        ),
+        const Positioned(
+          left: 0,
+          width: _frameWidth,
+          top: 687,
+          child: Text(
+            'Hamme',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: TFonts.nunito,
+              fontWeight: FontWeight.w800,
+              fontSize: 24,
+              height: 33 / 24,
+              color: Colors.white,
+            ),
+          ),
+        ),
+        const Positioned(
+          left: 0,
+          width: _frameWidth,
+          top: 728,
+          child: Opacity(
+            opacity: 0.8,
+            child: Text(
+              'play games  &  meet people',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: TFonts.schibstedGrotesk,
+                fontWeight: FontWeight.w800,
+                fontSize: 12,
+                height: 15 / 12,
+                letterSpacing: -0.72,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _StoryProfileCard extends StatelessWidget {
+  final String name;
+  final ImageProvider? photo;
+  const _StoryProfileCard({required this.name, required this.photo});
+
+  static const double _width = 345;
+  static const double _avatarSize = 120;
+
+  @override
+  Widget build(BuildContext context) {
+    const avatarFallback = ColoredBox(
+      color: Color(0xFFB99BFF),
+      child: Center(
+        child: Icon(CupertinoIcons.person_solid, size: 64, color: Colors.white),
+      ),
+    );
+    final image = photo;
+
+    return SizedBox(
+      width: _width,
+      height: 232,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 53,
+            height: 179,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: const Color(0xFFA678FF),
+                borderRadius: BorderRadius.circular(18),
+                boxShadow: const [
+                  BoxShadow(color: Color(0x40000000), blurRadius: 35),
+                ],
+              ),
+            ),
+          ),
+          Positioned(
+            left: (_width - _avatarSize) / 2,
+            top: 0,
+            width: _avatarSize,
+            height: _avatarSize,
+            child: ClipOval(
+              child:
+                  image != null
+                      ? Image(
+                        image: image,
+                        key: const Key('story-avatar-photo'),
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => avatarFallback,
+                      )
+                      : avatarFallback,
+            ),
+          ),
+          if (name.isNotEmpty)
+            Positioned(
+              left: 16,
+              right: 16,
+              top: 136,
+              child: Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontFamily: TFonts.nunito,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 20,
+                  height: 27 / 20,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          const Positioned(
+            left: 0,
+            right: 0,
+            top: 179,
+            height: 53,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(
+                  bottom: Radius.circular(18),
+                ),
+              ),
+              child: Center(
+                child: Text(
+                  'What do you think of me?',
+                  style: TextStyle(
+                    fontFamily: TFonts.nunito,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 18,
+                    height: 25 / 18,
+                    color: Colors.black,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StoryTapToPlay extends StatelessWidget {
+  const _StoryTapToPlay();
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 118,
+      height: 49.8359,
+      child: Stack(
+        children: [
+          const Positioned(
+            left: 42,
+            top: 29.6963,
+            width: 33.7974,
+            height: 20.1396,
+            child: CustomPaint(painter: _DownTrianglePainter()),
+          ),
+          Container(
+            width: 118,
+            height: 35.7167,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: Colors.black,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: const Text(
+              'Tap to play',
+              style: TextStyle(
+                fontFamily: TFonts.schibstedGrotesk,
+                fontWeight: FontWeight.w800,
+                fontSize: 16,
+                height: 20 / 16,
+                letterSpacing: -0.96,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DownTrianglePainter extends CustomPainter {
+  const _DownTrianglePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path =
+        Path()
+          ..moveTo(0, 0)
+          ..lineTo(size.width, 0)
+          ..lineTo(size.width / 2, size.height)
+          ..close();
+    canvas.drawPath(path, Paint()..color = Colors.black);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _StoryLinkPlaceholder extends StatelessWidget {
+  const _StoryLinkPlaceholder();
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 780,
-      height: 144,
+      key: const Key('story-link-placeholder'),
+      width: 149,
+      height: 52,
       decoration: BoxDecoration(
-        gradient: LinearGradient(colors: colors),
-        borderRadius: BorderRadius.circular(54),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.25),
-            blurRadius: 12,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFD9D9D9), width: 3),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+      child: Stack(
+        clipBehavior: Clip.none,
         children: [
-          Image.asset(emojiPath, width: 66, height: 66),
-          const SizedBox(width: 6),
-          Text(
-            text,
-            style: const TextStyle(
-              fontFamily: TFonts.nunito,
-              fontWeight: FontWeight.w800,
-              fontSize: 54,
-              height: 25 / 18,
-              color: Colors.white,
-              decoration: TextDecoration.none,
+          // Offsets are the design's, less the 3pt inner border.
+          Positioned(
+            left: 12.331 - 3,
+            top: 13 - 3,
+            width: 22.6069,
+            height: 26,
+            child: SvgPicture.asset(
+              StoryExportWidget.linkIconAsset,
+              fit: BoxFit.fill,
+            ),
+          ),
+          const Positioned(
+            left: 36 - 3,
+            top: 14 - 3,
+            width: 106,
+            child: Text(
+              'PLACE LINK\nSTICKER HERE',
+              maxLines: 2,
+              softWrap: false,
+              overflow: TextOverflow.visible,
+              style: TextStyle(
+                fontFamily: TFonts.nunito,
+                fontWeight: FontWeight.w900,
+                fontSize: 14,
+                height: 12 / 14,
+                color: Colors.black,
+              ),
             ),
           ),
         ],

@@ -30,6 +30,14 @@ const interactionSchema = new mongoose.Schema(
     hiddenByRecipientAt: {
       type: Date,
     },
+    // Approximate device and area of an anonymous web voter, shown to the
+    // recipient as Pro "Sender hints" (see senderHintsService). Never holds an
+    // IP address. Not selected by default and never serialized: only the
+    // sender-hints endpoint reads it, after its owner and Pro checks.
+    senderHints: {
+      type: mongoose.Schema.Types.Mixed,
+      select: false,
+    },
   },
   {
     timestamps: { createdAt: true, updatedAt: false },
@@ -42,6 +50,7 @@ const interactionSchema = new mongoose.Schema(
         delete ret._id;
         // The voter must not learn that the recipient hid their vote.
         delete ret.hiddenByRecipientAt;
+        delete ret.senderHints;
         return ret;
       },
     },

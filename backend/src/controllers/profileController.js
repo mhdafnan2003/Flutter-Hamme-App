@@ -35,8 +35,8 @@ async function getPublicProfile(req, res) {
 }
 
 async function registerDeviceToken(req, res) {
-  const { token, platform } = req.body;
-  await userService.registerDeviceToken(req.auth.userId, { token, platform });
+  const { token, platform, utcOffsetMinutes } = req.body;
+  await userService.registerDeviceToken(req.auth.userId, { token, platform, utcOffsetMinutes });
   return res.status(200).json({ message: 'Device token registered.' });
 }
 
@@ -57,6 +57,13 @@ async function updateNotificationPrefs(req, res) {
     req.body
   );
   return res.status(200).json({ notifications });
+}
+
+// Settings → Pause my link. Returns the profile; linkPaused is also at the top
+// level for clients that read only that.
+async function setLinkPause(req, res) {
+  const user = await userService.setLinkPaused(req.auth.userId, req.body.paused);
+  return res.status(200).json({ user: user.toJSON(), linkPaused: user.linkPaused === true });
 }
 
 async function acceptTerms(req, res) {
@@ -107,6 +114,7 @@ module.exports = {
   registerDeviceToken,
   unregisterDeviceToken,
   acceptTerms,
+  setLinkPause,
   reportProfile,
   blockUser,
   listBlocked,

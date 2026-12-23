@@ -16,16 +16,55 @@ const pendingTtlMs = pendingTtlSeconds * 1000;
 const displayTtlSeconds = Math.min(30, pendingTtlSeconds);
 const currentPath = window.location.pathname.replace(/\/+$/, '') || '/';
 const isPrivacyPolicyRoute = currentPath === '/privacy-policy';
+// Superseded privacy policy, kept at a stable URL for reference.
+const isPreviousPrivacyPolicyRoute = currentPath === '/privacy-policy/2026-09-25';
 const isTermsOfServiceRoute = currentPath === '/terms-of-service' || currentPath === '/terms';
 const isSupportRoute = currentPath === '/support';
 const isCommunityGuidelinesRoute = currentPath === '/community-guidelines';
 const isDeleteAccountRoute = currentPath === '/delete-account';
 const voteBlockedMessage = "You can't vote for this profile.";
 const submitErrorMessage = 'Could not submit response. Please try again.';
+// The API's code for a link its owner paused ("Pause my link"); votes then get 410.
+const linkPausedCode = 'LINK_PAUSED';
+const isLinkPausedResponse = (data) =>
+  data?.linkPaused === true || data?.code === linkPausedCode;
 const rateLimitedMessage = 'Too many votes right now. Please try again in a minute.';
 // The API allows 10 votes per minute per IP, so a retry within that window
 // can only fail again.
 const rateLimitPauseMs = 60 * 1000;
+// Shown under the vote buttons. Wording is pending the client's sign-off:
+// change it here only. {name} is the poll owner's name.
+const senderHintNotice =
+  'Your approximate location and device type may be shared with {name} as a hint.';
+
+// Chrome on Android hides the real phone model and Android version from its
+// user agent ("Android 10; K"). Ask for them once on load, through User-Agent
+// Client Hints, so the poll owner's Sender hints show real values. Browsers
+// without the API (Safari, Firefox) send nothing extra.
+const clientHintsPromise = (() => {
+  try {
+    const uaData = navigator.userAgentData;
+    if (!uaData?.getHighEntropyValues) return Promise.resolve(null);
+    return uaData
+      .getHighEntropyValues(['model', 'platformVersion'])
+      .then(({ model, platformVersion }) =>
+        model || platformVersion
+          ? { model: model || undefined, platformVersion: platformVersion || undefined }
+          : null,
+      )
+      .catch(() => null);
+  } catch {
+    return Promise.resolve(null);
+  }
+})();
+
+// Never hold a vote up for the hints: give them a moment, then go without.
+function readClientHints() {
+  return Promise.race([
+    clientHintsPromise,
+    new Promise((resolve) => setTimeout(() => resolve(null), 300)),
+  ]);
+}
 
 function hasAlreadyVoted(code) {
   if (!code) return false;
@@ -88,6 +127,7 @@ const initialShareCode = readShareCodeFromPath();
 const profileRequest =
   initialShareCode &&
   !isPrivacyPolicyRoute &&
+  !isPreviousPrivacyPolicyRoute &&
   !isTermsOfServiceRoute &&
   !isSupportRoute &&
   !isCommunityGuidelinesRoute &&
@@ -140,6 +180,9 @@ function App() {
   }
   if (isPrivacyPolicyRoute) {
     return <PrivacyPolicyPage />;
+  }
+  if (isPreviousPrivacyPolicyRoute) {
+    return <PrivacyPolicyPage previousVersion />;
   }
   if (isTermsOfServiceRoute) {
     return <TermsOfServicePage />;
@@ -205,6 +248,8 @@ function ShareFlowApp() {
   const votePauseTimer = useRef(null);
   const [interactionResult, setInteractionResult] = useState(null);
   const [pendingToken, setPendingToken] = useState(null);
+  // The owner paused their link ("Pause my link"): show the expired page.
+  const [linkPaused, setLinkPaused] = useState(false);
   const isExpired = secondsLeft === 0;
 
   useEffect(() => () => clearTimeout(votePauseTimer.current), []);
@@ -258,6 +303,12 @@ function ShareFlowApp() {
       try {
         const data = await profileRequest;
         if (cancelled) return;
+        if (isLinkPausedResponse(data)) {
+          setLinkPaused(true);
+          setProfileError('');
+          console.info('[Web] link paused', { shareCode });
+          return;
+        }
         setProfile(data.user ?? null);
         if (data.expiresAt) {
           const expires = new Date(data.expiresAt);
@@ -313,6 +364,7 @@ function ShareFlowApp() {
         generateSessionId();
       window.localStorage.setItem(sessionStorageKey, sessionId);
 
+      const clientHints = await readClientHints();
       const voteBody = JSON.stringify({
         shareCode,
         type,
@@ -320,6 +372,7 @@ function ShareFlowApp() {
         sessionId,
         pendingToken: token,
         source: 'web_local',
+        ...(clientHints ? { clientHints } : {}),
       });
       const sendVote = (headers) =>
         fetch(`${apiBaseUrl}/anonymous-response`, {
@@ -364,7 +417,11 @@ function ShareFlowApp() {
       setIsSent(false);
       setExpiresAt(null);
       setPendingToken(null);
-      if (error?.status === 403) {
+      if (error?.status === 410 || error?.code === linkPausedCode) {
+        // The owner paused the link after this page loaded.
+        setLinkPaused(true);
+        console.info('[Web] vote refused: link paused', { shareCode });
+      } else if (error?.status === 403) {
         // VOTE_BLOCKED: the recipient blocked this voter, or this browser or
         // account is banned. Retrying can't succeed, so stop here.
         setVoteBlocked(true);
@@ -413,6 +470,10 @@ function ShareFlowApp() {
     );
   }
 
+  if (linkPaused) {
+    return <LinkExpiredScreen />;
+  }
+
   if (profileError || !profile) {
     return (
       <main className="min-h-screen bg-[linear-gradient(180deg,#9b63f7_0%,#8f48fa_48%,#7c35ff_100%)] text-white">
@@ -449,6 +510,7 @@ function ShareFlowApp() {
           <QuestionScreen
             onAnswer={handleAnswer}
             profileImage={profileImage}
+            profileName={profileName}
             submittingType={submittingType}
             submitError={submitError}
             voteBlocked={voteBlocked}
@@ -476,6 +538,8 @@ function ShareFlowApp() {
 
 const legal = {
   lastUpdated: 'September 25, 2026',
+  privacyLastUpdated: 'November 2, 2026',
+  previousPrivacyLastUpdated: 'September 25, 2026',
   supportEmail: 'support@hamme.app',
   // Canonical wording, shown verbatim in the app's terms gate and in-app
   // guidelines too. Keep every copy identical.
@@ -610,13 +674,21 @@ function LegalTable({ columns, rows }) {
   );
 }
 
-function PrivacyPolicyPage() {
+function PrivacyPolicyPage({ previousVersion = false }) {
   return (
     <main className="privacy-shell">
       <section className="privacy-card">
         <div className="privacy-eyebrow">Hamme</div>
         <h1>Privacy Policy</h1>
-        <p className="privacy-meta">Last updated: {legal.lastUpdated}</p>
+        <p className="privacy-meta">
+          Last updated: {previousVersion ? legal.previousPrivacyLastUpdated : legal.privacyLastUpdated}
+        </p>
+        {previousVersion && (
+          <p>
+            <strong>This is a previous version of our Privacy Policy.</strong> The current version is at{' '}
+            <a className="legal-link" href="/privacy-policy">www.hamme.app/privacy-policy</a>.
+          </p>
+        )}
         <p>
           This Privacy Policy explains what information Hamme (“we”, “us”) collects when you use the Hamme mobile app,
           the Hamme response pages on the web, and related services (together, the “Service”), and what we do with it.
@@ -790,10 +862,32 @@ function PrivacyPolicyPage() {
         <p>
           Service providers may process data only on our instructions and may not use it for their own purposes.
         </p>
-        <p>
-          If you share your Hamme link on a social platform, that platform’s own privacy policy governs your post there.
-          We do not control it.
-        </p>
+        {previousVersion ? (
+          <p>
+            If you share your Hamme link on a social platform, that platform’s own privacy policy governs your post
+            there. We do not control it.
+          </p>
+        ) : (
+          <>
+            <h3>Sharing to Snapchat and Instagram</h3>
+            <p>
+              When you choose to share to Snapchat or Instagram, the app hands the image you created (and, where
+              supported, your Hamme link) to that app on your device, using Snap’s Creative Kit or Instagram’s sharing
+              feature. We only do this when you tap share. Along with the image, Snapchat receives our app’s Snap Kit
+              client ID and app name so it can show where the content came from. We do not send Snap any other
+              personal data, and we do not receive your Snapchat or Instagram account details, friends list, or any
+              other data from those apps.
+            </p>
+            <p>
+              Content you share to Snapchat is handled under the{' '}
+              <a className="legal-link" href="https://values.snap.com/privacy/privacy-policy">
+                Snap Privacy Policy
+              </a>
+              , which is incorporated into this policy by reference for that sharing. Once you post, that platform’s
+              own privacy policy governs your post there. We do not control it.
+            </p>
+          </>
+        )}
 
         <h2>6. How Long We Keep Information</h2>
         <LegalTable
@@ -1536,7 +1630,7 @@ function CommunityGuidelinesPage() {
   );
 }
 
-function QuestionScreen({ onAnswer, profileImage, submittingType, submitError, voteBlocked, votingPaused }) {
+function QuestionScreen({ onAnswer, profileImage, profileName, submittingType, submitError, voteBlocked, votingPaused }) {
   const votingDisabled = !!submittingType || voteBlocked || votingPaused;
   return (
     <>
@@ -1593,6 +1687,9 @@ function QuestionScreen({ onAnswer, profileImage, submittingType, submitError, v
               {submitError}
             </p>
           ) : null}
+          <p className="mt-1 break-words text-[11px] font-semibold leading-[14px] text-white/80">
+            {senderHintNotice.replace('{name}', profileName)}
+          </p>
         </div>
 
       </div>
@@ -1749,6 +1846,31 @@ function RevealScreen({
       </button>
 
     </div>
+  );
+}
+
+// Shown for a paused link: no profile and no vote buttons.
+function LinkExpiredScreen() {
+  return (
+    <main className="public-poll-screen min-h-[100dvh] overflow-x-hidden bg-[linear-gradient(180deg,#9e6efe_0%,#7737fd_100%)] text-white">
+      <section className="mx-auto flex min-h-[100dvh] w-full max-w-[360px] flex-col items-center px-4 pb-6 text-center">
+        <div className="flex flex-1 flex-col items-center justify-center gap-5">
+          <h1 className="m-0 leading-none">
+            <img src="/weblogohome.png" alt="Hamme" width={160} height={60} className="h-[60px] w-[160px] object-contain" />
+          </h1>
+          <div className="flex flex-col items-center gap-2">
+            <h2 className="text-[24px] font-black leading-tight">This link has expired</h2>
+            <p className="max-w-[260px] text-[15px] font-medium text-white/70">
+              It isn&apos;t taking reactions right now. Ask your friend for a new link.
+            </p>
+          </div>
+        </div>
+        <footer className="flex flex-col items-center">
+          <p className="poll-tagline text-[12px] font-extrabold leading-[15px]">play games &amp; meet people</p>
+          <SiteLinks className="mt-6" />
+        </footer>
+      </section>
+    </main>
   );
 }
 

@@ -137,9 +137,10 @@ void main() {
 
     expect(find.text('Unlock Unlimited'), findsOneWidget);
     expect(find.text('Access '), findsOneWidget);
-    expect(find.text('Unlimited Play'), findsOneWidget);
+    expect(find.text('Reveal any reaction'), findsOneWidget);
     expect(find.text('Unlimited Rewinds'), findsOneWidget);
-    expect(find.text('Priority Profile'), findsOneWidget);
+    expect(find.text('Unlimited Play'), findsOneWidget);
+    expect(find.text('Priority Profile'), findsNothing);
     expect(find.text('Subscribe'), findsOneWidget);
     expect(find.text('Hamme Pro Weekly · Loading price…'), findsOneWidget);
     expect(tester.getRect(find.text('Privacy')).bottom, lessThanOrEqualTo(852));

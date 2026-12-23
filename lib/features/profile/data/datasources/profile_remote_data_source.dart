@@ -46,6 +46,35 @@ class ProfileRemoteDataSource {
     return AppUser.fromJson(response['user'] as Map<String, dynamic>);
   }
 
+  /// Whether the signed-in user's poll link is paused (it then takes no new
+  /// reactions). A response without the field means not paused.
+  Future<bool> getLinkPaused() async {
+    final response = await _apiService.get('/profiles/me', authenticated: true);
+    return linkPausedFrom(response);
+  }
+
+  /// Pauses or resumes the signed-in user's poll link. Returns the state the
+  /// server saved.
+  Future<bool> setLinkPaused(bool paused) async {
+    final response = await _apiService.patch(
+      '/profiles/me/link-pause',
+      body: {'paused': paused},
+      authenticated: true,
+    );
+    return linkPausedFrom(response);
+  }
+
+  /// Reads `linkPaused` from a profile response, on its `user` object or at
+  /// the top level. Missing or not a bool means false.
+  static bool linkPausedFrom(Object? response) {
+    if (response is! Map) return false;
+    final user = response['user'];
+    if (user is Map && user['linkPaused'] is bool) {
+      return user['linkPaused'] as bool;
+    }
+    return response['linkPaused'] == true;
+  }
+
   /// Records that the signed-in user agreed to Terms of Use / Community
   /// Guidelines [version]. Returns the updated user.
   Future<AppUser> acceptTerms({required int version}) async {
@@ -100,13 +129,20 @@ class ProfileRemoteDataSource {
   }
 
   /// Registers (or refreshes) this device's push token for the signed-in user.
+  /// [utcOffsetMinutes] (the device's offset from UTC) lets the server send
+  /// "Reminders to post" at a sensible local time.
   Future<void> registerDeviceToken({
     required String token,
     required String platform,
+    int? utcOffsetMinutes,
   }) async {
     await _apiService.put(
       '/profiles/device-token',
-      body: {'token': token, 'platform': platform},
+      body: {
+        'token': token,
+        'platform': platform,
+        if (utcOffsetMinutes != null) 'utcOffsetMinutes': utcOffsetMinutes,
+      },
       authenticated: true,
     );
   }

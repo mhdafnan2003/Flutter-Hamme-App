@@ -8,12 +8,12 @@ import 'routes/app_router.dart';
 import 'utils/popups/app_snack_bar.dart';
 import 'utils/theme/theme.dart';
 import 'providers/deferred_interaction_provider.dart';
-import 'models/interaction_type.dart';
 import 'providers/interaction_providers.dart';
 import 'providers/billing_providers.dart';
 import 'providers/settings_providers.dart';
 import 'providers/push_notification_providers.dart';
-import 'core/constants/app_constants.dart';
+import 'core/services/consumed_reveal_tokens.dart';
+import 'core/services/deep_link_parser.dart';
 import 'core/services/install_referrer_service.dart';
 
 class HammeApp extends ConsumerStatefulWidget {
@@ -49,60 +49,53 @@ class _HammeAppState extends ConsumerState<HammeApp> {
   void _initDeepLinks() {
     _appLinks = AppLinks();
 
-    // Check initial link if app was opened from a link
-    _appLinks.getInitialLink().then((uri) {
-      if (uri != null) _handleDeepLink(uri);
-    });
-
-    // Listen to incoming links while app is running
-    _linkSubscription = _appLinks.uriLinkStream.listen((uri) {
-      _handleDeepLink(uri);
-    });
+    // Since app_links 6, uriLinkStream also delivers the link that launched
+    // the app (Android and iOS buffer it until the first listen). Reading
+    // getInitialLink() as well handled every cold-start link twice, and
+    // getInitialLink() keeps returning that same link for the life of the
+    // process. Listen to the stream only: each link arrives exactly once.
+    _linkSubscription = _appLinks.uriLinkStream.listen(
+      (uri) => unawaited(_handleDeepLink(uri)),
+      onError: (Object e) => debugPrint('[DeepLink] stream error: $e'),
+    );
   }
 
-  void _handleDeepLink(Uri uri) {
+  Future<void> _handleDeepLink(Uri uri) async {
     debugPrint('[DeepLink] Incoming: $uri');
-    if (uri.scheme == 'hamme') {
-      if (uri.host == 'reveal') {
-        final token =
-            uri.pathSegments.isNotEmpty ? uri.pathSegments.first : null;
-        if (token != null) {
-          ref.read(deferredInteractionTokenProvider.notifier).state = token;
-        }
-      }
+    final payload = parseDeepLink(uri);
+    if (payload == null || payload.isEmpty) return;
+    await _applyDeferredPayload(payload, source: 'DeepLink');
+  }
 
-      if (uri.host == 'open') {
-        final token = uri.queryParameters['token'];
-        final shareCode = uri.queryParameters['code'];
-        final typeValue = uri.queryParameters['type'];
-
-        if (token != null && token.isNotEmpty) {
-          ref.read(deferredInteractionTokenProvider.notifier).state = token;
-        }
-
-        if (shareCode != null && shareCode.isNotEmpty) {
-          ref.read(deferredShareCodeProvider.notifier).state = shareCode;
-        }
-
-        final parsedType = _parseInteractionType(typeValue);
-        if (parsedType != null) {
-          ref.read(deferredInteractionTypeProvider.notifier).state = parsedType;
-        }
-
-        debugPrint(
-          '[DeepLink] parsed open link: code=$shareCode type=$typeValue token=${token != null}',
-        );
+  /// Hands a link's data to the deferred providers that act on it once the
+  /// user is signed in. A reveal token this install already used is dropped.
+  Future<void> _applyDeferredPayload(
+    DeepLinkPayload payload, {
+    required String source,
+    bool keepExistingToken = false,
+  }) async {
+    final token = payload.token;
+    final tokenUsed =
+        token != null && await ConsumedRevealTokens.contains(token);
+    if (!mounted) return;
+    if (tokenUsed) {
+      debugPrint('[$source] ignoring already used reveal token');
+    } else if (token != null) {
+      final existing = ref.read(deferredInteractionTokenProvider);
+      if (!keepExistingToken || existing == null) {
+        ref.read(deferredInteractionTokenProvider.notifier).state = token;
       }
     }
-
-    if (uri.scheme == 'https' && AppConstants.isAppHost(uri.host)) {
-      final segments = uri.pathSegments;
-      if (segments.length >= 2 && segments[0] == 'u') {
-        final shareCode = segments[1];
-        ref.read(deferredShareCodeProvider.notifier).state = shareCode;
-        debugPrint('[DeepLink] parsed web link: code=$shareCode');
-      }
+    if (payload.shareCode != null) {
+      ref.read(deferredShareCodeProvider.notifier).state = payload.shareCode;
     }
+    if (payload.type != null) {
+      ref.read(deferredInteractionTypeProvider.notifier).state = payload.type;
+    }
+    debugPrint(
+      '[$source] parsed: code=${payload.shareCode} '
+      'type=${payload.type?.name} token=${token != null}',
+    );
   }
 
   Future<void> _initPushNotifications() async {
@@ -152,44 +145,23 @@ class _HammeAppState extends ConsumerState<HammeApp> {
       return;
     }
 
-    if (payload.token != null && payload.token!.isNotEmpty) {
-      // Only apply the install referrer token if no live deep-link token is
-      // already set. The Play Store caches the referrer permanently, so it
-      // would otherwise overwrite a fresh token delivered via deep link after
-      // the user clears app data and polls again.
-      final existingToken = ref.read(deferredInteractionTokenProvider);
-      if (existingToken == null) {
-        ref.read(deferredInteractionTokenProvider.notifier).state =
-            payload.token;
-      }
-    }
-    if (payload.shareCode != null && payload.shareCode!.isNotEmpty) {
-      ref.read(deferredShareCodeProvider.notifier).state = payload.shareCode;
-    }
-    final parsedType = _parseInteractionType(payload.type);
-    if (parsedType != null) {
-      ref.read(deferredInteractionTypeProvider.notifier).state = parsedType;
-    }
-
-    debugPrint(
-      '[InstallReferrer] parsed: token=${payload.token != null} code=${payload.shareCode}',
+    // Only apply the install referrer token if no live deep-link token is
+    // already set. The Play Store caches the referrer permanently, so it would
+    // otherwise overwrite a fresh token delivered via deep link after the user
+    // clears app data and polls again. A token already finalized is dropped.
+    await _applyDeferredPayload(
+      DeepLinkPayload(
+        token: _nonEmpty(payload.token),
+        shareCode: _nonEmpty(payload.shareCode),
+        type: parseInteractionType(payload.type),
+      ),
+      source: 'InstallReferrer',
+      keepExistingToken: true,
     );
   }
 
-  InteractionType? _parseInteractionType(String? value) {
-    if (value == null || value.isEmpty) return null;
-    switch (value.toLowerCase()) {
-      case 'crush':
-        return InteractionType.crush;
-      case 'friend':
-        return InteractionType.friend;
-      case 'frenemy':
-      case 'ameny':
-        return InteractionType.frenemy;
-      default:
-        return null;
-    }
-  }
+  static String? _nonEmpty(String? value) =>
+      value == null || value.isEmpty ? null : value;
 
   @override
   Widget build(BuildContext context) {

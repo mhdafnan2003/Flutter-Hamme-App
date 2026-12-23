@@ -60,6 +60,12 @@ router.post(
 
 router.get('/limit-status', interactionController.getLimitStatus);
 router.get('/matches', interactionController.getMatches);
+router.get(
+  '/matches/:matchId/sender-hints',
+  [param('matchId').trim().isLength({ min: 1, max: 64 })],
+  validateRequest,
+  interactionController.getSenderHints
+);
 router.get('/received', interactionController.getReceivedInteractions);
 router.post(
   '/:id/report',

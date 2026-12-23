@@ -295,6 +295,42 @@ void main() {
     });
   }
   for (final size in [const Size(393, 852), const Size(320, 480)]) {
+    testWidgets('anonymous success offers only Reveal (l4nUs) at $size', (
+      tester,
+    ) async {
+      final match = testAnonymousMatch('a1');
+      await pumpScreen(
+        tester,
+        MatchSuccessOverlay(
+          result: InteractionResult(
+            interaction: testVote('v1', from: 'u1'),
+            matched: true,
+            match: match,
+          ),
+          currentUserImageUrl: null,
+          onDismiss: () {},
+        ),
+        size,
+      );
+      expect(tester.takeException(), isNull);
+      await screenshot(
+        tester,
+        'success-anonymous-${size.width.toInt()}-${size.height.toInt()}',
+      );
+      expect(find.byKey(const Key('anonymous-avatar-blur')), findsOneWidget);
+      expect(find.text('Try Another Profile'), findsNothing);
+      expect(find.text('Share this match with friends'), findsNothing);
+      await tester.ensureVisible(find.byKey(const Key('reveal-button')));
+      expect(
+        find.byKey(const Key('reveal-button')).hitTestable(),
+        findsOneWidget,
+      );
+      expect(find.byType(AppCloseCircleButton).hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+  for (final size in [const Size(393, 852), const Size(320, 480)]) {
     testWidgets('cooldown card and upgrade remain reachable at $size', (
       tester,
     ) async {

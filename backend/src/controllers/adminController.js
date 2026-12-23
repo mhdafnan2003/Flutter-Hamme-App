@@ -7,6 +7,7 @@ const adminStatsService = require('../services/adminStatsService');
 const auditService = require('../services/auditService');
 const billingService = require('../services/billingService');
 const revenueService = require('../services/revenueService');
+const reminderService = require('../services/reminderService');
 const { hasValidAdminKey } = require('../middleware/adminMiddleware');
 const ApiError = require('../utils/ApiError');
 
@@ -184,6 +185,57 @@ async function updateConfig(req, res) {
   return res.status(200).json({ config });
 }
 
+// ── Reminders to post ───────────────────────────────────────────────────────
+
+async function getReminders(req, res) {
+  const { settings, lastRun } = await reminderService.getSettings();
+  return res.status(200).json({ settings, lastRun, limits: reminderService.LIMITS });
+}
+
+function describeReminderChanges(before, after) {
+  const changes = [];
+  if (before.enabled !== after.enabled) changes.push(after.enabled ? 'turned on' : 'turned off');
+  if (JSON.stringify(before.variants) !== JSON.stringify(after.variants)) {
+    changes.push(`messages (${after.variants.length})`);
+  }
+  if (before.frequencyDays !== after.frequencyDays) {
+    changes.push(`frequency ${before.frequencyDays} → ${after.frequencyDays} days`);
+  }
+  if (before.windowStartHour !== after.windowStartHour || before.windowEndHour !== after.windowEndHour) {
+    changes.push(`window ${after.windowStartHour}:00–${after.windowEndHour}:00`);
+  }
+  if (before.fallbackUtcOffsetMinutes !== after.fallbackUtcOffsetMinutes) {
+    changes.push(`fallback UTC offset ${after.fallbackUtcOffsetMinutes} min`);
+  }
+  if (before.inactiveDays !== after.inactiveDays) {
+    changes.push(after.inactiveDays ? `only users quiet for ${after.inactiveDays} days` : 'all users');
+  }
+  return changes.length ? changes.join(', ') : 'no changes';
+}
+
+async function updateReminders(req, res) {
+  const { before, settings } = await reminderService.updateSettings(req.body);
+  await auditService.record(req, 'reminders.update', {
+    targetType: 'config',
+    summary: `Changed reminders: ${describeReminderChanges(before, settings)}`,
+    details: { before, after: settings },
+  });
+  const { lastRun } = await reminderService.getSettings();
+  return res.status(200).json({ settings, lastRun, limits: reminderService.LIMITS });
+}
+
+async function runReminders(req, res) {
+  const result = await reminderService.runReminders({ trigger: 'admin' });
+  await auditService.record(req, 'reminders.run', {
+    targetType: 'config',
+    summary: result.skipped
+      ? `Ran reminders now: nothing sent (${result.skipped})`
+      : `Ran reminders now: ${result.sent} sent`,
+    details: result,
+  });
+  return res.status(200).json({ result });
+}
+
 // ── Money ───────────────────────────────────────────────────────────────────
 
 async function revenue(req, res) {
@@ -270,6 +322,9 @@ module.exports = {
   actOnReport,
   getConfig,
   updateConfig,
+  getReminders,
+  updateReminders,
+  runReminders,
   revenue,
   syncRevenue,
   listAudit,

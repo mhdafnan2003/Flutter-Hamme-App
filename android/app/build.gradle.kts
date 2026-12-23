@@ -5,6 +5,7 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+import java.util.Base64
 import java.util.Properties
 
 // Push notifications (Firebase Cloud Messaging) need google-services.json,
@@ -42,6 +43,25 @@ if (isReleaseBuild && !hasReleaseSigningConfig) {
     )
 }
 
+// Google Maps (Sender hints map) needs an Android API key. It comes only from
+// the build's dart-defines, e.g.
+//   flutter build appbundle --dart-define=GOOGLE_MAPS_ANDROID_API_KEY=AIza...
+// so the Dart side (lib/core/config/maps_config.dart) sees the same value and
+// shows a plain location card instead of the map when it's missing. Never
+// commit the key. Restrict it in Google Cloud to this package + signing SHA-1.
+val dartDefines: Map<String, String> = (project.findProperty("dart-defines") as String?)
+    ?.split(",")
+    ?.mapNotNull { encoded ->
+        runCatching { String(Base64.getDecoder().decode(encoded)) }.getOrNull()
+    }
+    ?.mapNotNull { entry ->
+        val separator = entry.indexOf('=')
+        if (separator <= 0) null else entry.substring(0, separator) to entry.substring(separator + 1)
+    }
+    ?.toMap()
+    ?: emptyMap()
+val googleMapsAndroidApiKey = dartDefines["GOOGLE_MAPS_ANDROID_API_KEY"].orEmpty()
+
 android {
     namespace = "com.hamme.app"
     compileSdk = 36
@@ -62,6 +82,7 @@ android {
         targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["googleMapsApiKey"] = googleMapsAndroidApiKey
     }
 
     signingConfigs {

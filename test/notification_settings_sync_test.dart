@@ -84,6 +84,20 @@ void main() {
     expect(preferences.getBool('settings_message_notifications'), isFalse);
   });
 
+  test('New reactions turns votes and matches off in one request', () async {
+    final settings = makeContainer().read(
+      notificationSettingsProvider.notifier,
+    );
+
+    await settings.setNewReactions(false);
+
+    expect(requests.single.method, 'PATCH');
+    expect(body(requests.single), {'messages': false, 'matches': false});
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getBool('settings_message_notifications'), isFalse);
+    expect(preferences.getBool('settings_match_notifications'), isFalse);
+  });
+
   test('opening the screen shows the server settings', () async {
     respond =
         (_) => http.Response(

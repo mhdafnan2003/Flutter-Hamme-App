@@ -13,4 +13,11 @@ class ProfileRepositoryImpl implements ProfileRepository {
   @override
   Future<AppUser> getPublicProfile(String shareCode) =>
       _remoteDataSource.getPublicProfile(shareCode);
+
+  @override
+  Future<bool> getLinkPaused() => _remoteDataSource.getLinkPaused();
+
+  @override
+  Future<bool> setLinkPaused(bool paused) =>
+      _remoteDataSource.setLinkPaused(paused);
 }

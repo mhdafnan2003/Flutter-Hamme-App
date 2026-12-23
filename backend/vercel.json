@@ -3,6 +3,16 @@
   "functions": {
     "api/index.js": {
       "maxDuration": 10
+    },
+    "api/reminders.js": {
+      "maxDuration": 60,
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "post-reminders": {
+      "schedule": "5 * * * *",
+      "function": "api/reminders"
     }
   },
   "rewrites": [

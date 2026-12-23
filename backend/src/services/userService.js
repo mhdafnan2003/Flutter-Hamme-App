@@ -174,7 +174,7 @@ async function getPublicProfile(identifier) {  const rawValue = (identifier || '
     shareCode: { $in: [rawValue, normalizedValue] },
     isBanned: { $ne: true },
   })
-    .select('name username instagramId profileImageUrl shareCode');
+    .select('name username instagramId profileImageUrl shareCode linkPaused');
   if (user) {
     if (!user.profileImageUrl) {
       user.profileImageUrl = buildDefaultAvatarUrl(user.name);
@@ -219,7 +219,13 @@ async function listUsers({ search = '', page = 1, limit = 25 } = {}) {
 }
 
 /** Registers (or refreshes) a push token for this user, moving it off any other account first. */
-async function registerDeviceToken(userId, { token, platform }) {
+async function registerDeviceToken(userId, { token, platform, utcOffsetMinutes }) {
+  // The device's UTC offset (sent by newer apps) times "Reminders to post".
+  const offset = Number.isFinite(utcOffsetMinutes)
+    ? Math.min(Math.max(Math.round(utcOffsetMinutes / 15) * 15, -720), 840)
+    : null;
+  const offsetUpdate = offset === null ? {} : { reminderUtcOffsetMinutes: offset };
+
   // The app re-registers on launch; when this user already has the token
   // there is nothing to move, so just mark it as current.
   const refreshed = await User.updateOne(
@@ -228,6 +234,7 @@ async function registerDeviceToken(userId, { token, platform }) {
       $set: {
         'deviceTokens.$.platform': platform,
         'deviceTokens.$.updatedAt': new Date(),
+        ...offsetUpdate,
       },
     }
   );
@@ -240,7 +247,10 @@ async function registerDeviceToken(userId, { token, platform }) {
 
   await User.updateOne(
     { _id: userId },
-    { $push: { deviceTokens: { token, platform, updatedAt: new Date() } } }
+    {
+      $push: { deviceTokens: { token, platform, updatedAt: new Date() } },
+      ...(offset === null ? {} : { $set: offsetUpdate }),
+    }
   );
 }
 
@@ -275,6 +285,17 @@ async function updateNotificationPrefs(userId, updates) {
     : await User.findById(userId).select('notificationPrefs').lean();
   if (!user) throw new ApiError(404, 'User not found.');
   return toNotificationPrefs(user.notificationPrefs);
+}
+
+/** Pauses or resumes the user's web poll link. Returns the updated user. */
+async function setLinkPaused(userId, paused) {
+  const user = await User.findByIdAndUpdate(
+    userId,
+    { $set: { linkPaused: paused === true } },
+    { new: true }
+  );
+  if (!user) throw new ApiError(404, 'User not found.');
+  return user;
 }
 
 /** Removes a push token, e.g. on logout, so a signed-out device stops receiving pushes. */
@@ -313,4 +334,5 @@ module.exports = {
   unregisterDeviceToken,
   getNotificationPrefs,
   updateNotificationPrefs,
+  setLinkPaused,
 };

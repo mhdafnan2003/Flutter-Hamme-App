@@ -189,6 +189,14 @@ const userSchema = new mongoose.Schema(
       messages: { type: Boolean, default: true },
       reminders: { type: Boolean, default: true },
     },
+    // "Reminders to post" (reminderService). The device's offset from UTC in
+    // minutes, sent with the push token (null until the app sends one), and
+    // when the last reminder was sent.
+    reminderUtcOffsetMinutes: { type: Number, default: null, min: -720, max: 840 },
+    lastReminderAt: { type: Date, default: null },
+    // "Pause my link" (Settings). While true the web poll link /u/<shareCode>
+    // shows an expired page and takes no votes; in-app Play is not affected.
+    linkPaused: { type: Boolean, default: false },
   },
   {
     timestamps: true,

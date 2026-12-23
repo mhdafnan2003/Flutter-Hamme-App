@@ -169,6 +169,31 @@ router.patch(
   adminController.updateConfig
 );
 
+// ── Reminders to post ───────────────────────────────────────────────────────
+router.get('/reminders', adminMiddleware, adminController.getReminders);
+
+router.put(
+  '/reminders',
+  adminMiddleware,
+  requireOwner,
+  [
+    body('enabled').optional().isBoolean({ strict: true }),
+    body('variants').optional().isArray({ max: 20 }),
+    body('variants.*.title').optional().isString().trim().isLength({ min: 1, max: 60 }),
+    body('variants.*.body').optional().isString().trim().isLength({ min: 1, max: 180 }),
+    body('frequencyDays').optional().isInt({ min: 1, max: 60 }).toInt(),
+    body('windowStartHour').optional().isInt({ min: 0, max: 23 }).toInt(),
+    body('windowEndHour').optional().isInt({ min: 1, max: 24 }).toInt(),
+    body('fallbackUtcOffsetMinutes').optional().isInt({ min: -720, max: 840 }).toInt(),
+    body('inactiveDays').optional().isInt({ min: 0, max: 365 }).toInt(),
+  ],
+  validateRequest,
+  adminController.updateReminders
+);
+
+// Runs the hourly job now (same rules: only users due a reminder get one).
+router.post('/reminders/run', adminMiddleware, requireOwner, adminController.runReminders);
+
 // ── Money ───────────────────────────────────────────────────────────────────
 router.get(
   '/revenue',
