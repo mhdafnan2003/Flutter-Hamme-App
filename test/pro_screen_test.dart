@@ -147,7 +147,7 @@ void main() {
     expect(find.text('Unlimited Play'), findsOneWidget);
     expect(find.text('Priority Profile'), findsNothing);
     expect(find.text('Continue'), findsOneWidget);
-    expect(find.text('Hamme Pro Weekly · Loading price…'), findsOneWidget);
+    expect(find.text('Loading price…'), findsOneWidget);
     expect(tester.getRect(find.text('Privacy')).bottom, lessThanOrEqualTo(852));
     expect(tester.getRect(find.text('Restore')).bottom, lessThanOrEqualTo(852));
     expect(tester.getRect(find.text('Terms')).bottom, lessThanOrEqualTo(852));
@@ -262,8 +262,7 @@ void main() {
       for (final text in [
         find.text('1000+ went PRO today'),
         find.text('Continue'),
-        find.text('Hamme Pro Weekly · Loading price…'),
-        find.textContaining('Auto-renews weekly until cancelled.'),
+        find.text('Loading price…'),
       ]) {
         expect(text.hitTestable(), findsOneWidget);
         expect(tester.getRect(text).bottom, lessThanOrEqualTo(footerTop));

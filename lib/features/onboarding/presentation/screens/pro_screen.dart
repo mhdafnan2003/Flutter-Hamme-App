@@ -374,12 +374,12 @@ class _ProScreenState extends ConsumerState<ProScreen> {
                     builder: (context, constraints) {
                       const horizontalPadding = 28.0;
                       const referenceGapTotal =
-                          showWentProToday ? 166.0 : 156.0;
+                          showWentProToday ? 158.0 : 148.0;
                       // Use a compact composition on shorter phones so the
                       // plan details and pinned legal actions fit together.
                       final compact = constraints.maxHeight < 608;
                       // The smallest phones (320x568) must still show the
-                      // price and renewal text without scrolling.
+                      // price without scrolling.
                       final tiny = constraints.maxHeight < 460;
                       final titleHeight =
                           tiny
@@ -418,7 +418,7 @@ class _ProScreenState extends ConsumerState<ProScreen> {
                               : compact
                               ? 56.0
                               : 62.0;
-                      final billingHeight = 56.0;
+                      final billingHeight = 22.0;
                       final fixedContentHeight =
                           titleHeight +
                           featureCardHeight +
@@ -513,7 +513,7 @@ class _ProScreenState extends ConsumerState<ProScreen> {
                                                 ),
                                                 title: 'Unlimited Play',
                                                 subtitle:
-                                                    'No waiting. Play every profile,\nanytime.',
+                                                    'No waiting, Play every profile,\nanytime.',
                                               ),
                                             ),
                                           ],
@@ -637,46 +637,28 @@ class _ProScreenState extends ConsumerState<ProScreen> {
                                         ),
                                       ],
                                       SizedBox(height: gap(12)),
-                                      // Guideline 3.1.2(c): plan name, length
-                                      // and price must be clear, with the
-                                      // auto-renewal terms beside them.
+                                      // The design's one line; the price comes
+                                      // from the store. Renewal and cancel terms
+                                      // are behind the Terms link below.
                                       SizedBox(
-                                        height: 24,
+                                        height: 22,
                                         child: FittedBox(
                                           fit: BoxFit.scaleDown,
                                           child: Text(
                                             billing.proProduct != null
-                                                ? 'Hamme Pro Weekly · ${billing.proProduct!.price}/week'
-                                                : 'Hamme Pro Weekly · Loading price…',
+                                                ? 'pro renews for ${billing.proProduct!.price}/wk'
+                                                : 'Loading price…',
                                             style: const TextStyle(
                                               fontFamily: TFonts.nunito,
-                                              fontSize: 18,
-                                              height: 24 / 18,
-                                              fontWeight: FontWeight.w800,
-                                              color: Colors.black,
+                                              fontSize: 16,
+                                              height: 22 / 16,
+                                              fontWeight: FontWeight.w500,
+                                              color: Color(0xFF98999A),
                                             ),
                                           ),
                                         ),
                                       ),
-                                      const SizedBox(height: 4),
-                                      const SizedBox(
-                                        height: 28,
-                                        child: FittedBox(
-                                          fit: BoxFit.scaleDown,
-                                          child: Text(
-                                            'Auto-renews weekly until cancelled. Cancel anytime in\nSettings › Apple ID › Subscriptions at least 24h before renewal.',
-                                            textAlign: TextAlign.center,
-                                            style: TextStyle(
-                                              fontFamily: TFonts.nunito,
-                                              fontSize: 11,
-                                              height: 14 / 11,
-                                              fontWeight: FontWeight.w600,
-                                              color: Color(0xFF6E6E73),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                      SizedBox(height: gap(18)),
+                                      SizedBox(height: gap(24)),
                                     ],
                                   ),
                                 ),

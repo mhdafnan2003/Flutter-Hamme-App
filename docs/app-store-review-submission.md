@@ -37,12 +37,12 @@ How to test the main flow:
 2. Friends open the link on the web and pick a reaction. Received reactions appear in the Play tab; a match happens when two people pick the same reaction for each other.
 
 In-App Purchase (hamme_pro_weekly, weekly auto-renewing subscription):
-Tap "Unlock Unlimited Access" → "Continue". The plan name, weekly price, and auto-renewal / cancellation terms are shown on the paywall before purchase.
+Tap "Unlock Unlimited Access" → "Continue". The paywall shows the weekly price and that Pro renews ("pro renews for [price]/wk"). The auto-renewal and cancellation terms are in the Terms, linked on the same page.
 Sandbox Apple ID: [sandbox email] / [password]
 
 Changes since the last review:
 - Photo access (5.1.1(iv)): the app opens the system photo picker directly. There is no custom pre-permission screen and no photo-library permission prompt.
-- Paywall (3.1.2): the "Continue" button, plan name, weekly price, and auto-renew/cancel terms are clearly shown, with a full-size close button.
+- Paywall (3.1.2): the weekly renewal price is shown under the "Continue" button, with Privacy, Restore and Terms links and a full-size close button.
 - The app is iPhone-only, portrait.
 - Fixed a purchase issue where an expired, unfinished transaction could block a new subscription.
 

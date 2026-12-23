@@ -18,6 +18,7 @@ import 'package:hamme_app/providers/auth_providers.dart';
 import 'package:hamme_app/providers/billing_providers.dart';
 import 'package:hamme_app/utils/theme/theme.dart';
 import 'package:hamme_app/utils/constants/image_strings.dart';
+import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _SignedOut extends AuthController {
@@ -27,7 +28,19 @@ class _SignedOut extends AuthController {
 
 class _Billing extends BillingController {
   @override
-  BillingState build() => const BillingState();
+  BillingState build() => BillingState(
+    storeAvailable: true,
+    products: [
+      ProductDetails(
+        id: ProProducts.weekly,
+        title: 'Pro',
+        description: 'Weekly',
+        price: '₹460.00',
+        rawPrice: 460,
+        currencyCode: 'INR',
+      ),
+    ],
+  );
 }
 
 void main() {
@@ -130,7 +143,11 @@ void main() {
           expect(tester.getRect(find.text('Next')).center.dy, closeTo(763, 1));
           break;
         case 'pro':
-          // Keep the additional social-proof row from frame 4744:4263.
+          // The design's one price line, with the store's own price.
+          expect(find.text('pro renews for ₹460.00/wk'), findsOneWidget);
+          expect(find.textContaining('Hamme Pro Weekly'), findsNothing);
+          expect(find.textContaining('Apple ID'), findsNothing);
+          // Keep the additional social-proof row; positions from frame 5682:2707.
           expect(
             tester.getRect(find.text('Unlock Unlimited')).top,
             closeTo(196, 1),
@@ -149,7 +166,7 @@ void main() {
           );
           expect(
             tester.getRect(find.byType(ElevatedButton)).top,
-            closeTo(690, 1),
+            closeTo(684, 1),
           );
           expect(tester.getRect(find.text('Privacy')).top, closeTo(804, 1));
           expect(tester.getRect(find.text('Terms')).top, closeTo(804, 1));
