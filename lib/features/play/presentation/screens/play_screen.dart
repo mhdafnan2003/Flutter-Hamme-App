@@ -2152,7 +2152,10 @@ class _PlayQueue extends StatelessWidget {
                                                         platform == null
                                                             ? null
                                                             : () => accounts
-                                                                .open(platform),
+                                                                .openOrExplain(
+                                                                  context,
+                                                                  platform,
+                                                                ),
                                                     child: Column(
                                                       mainAxisSize:
                                                           MainAxisSize.min,
@@ -2237,12 +2240,16 @@ class _PlayQueue extends StatelessWidget {
                           onTap:
                               platform == null
                                   ? null
-                                  : () => accounts.open(platform),
+                                  : () =>
+                                      accounts.openOrExplain(context, platform),
                           child: GestureDetector(
                             onTap:
                                 platform == null
                                     ? null
-                                    : () => accounts.open(platform),
+                                    : () => accounts.openOrExplain(
+                                      context,
+                                      platform,
+                                    ),
                             child: Container(
                               key: const Key('play-queue-avatar'),
                               decoration: BoxDecoration(

@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hamme_app/core/utils/social_launcher.dart';
@@ -38,6 +39,40 @@ void main() {
       'https://www.instagram.com/ava/',
       'https://www.snapchat.com/add/ava_snap',
     ]);
+  });
+
+  test('opens the website when the installed app refuses the link', () async {
+    final opened = recordOpenedLinks(appInstalled: true, appRefuses: true);
+    final accounts = SocialAccounts(instagram: 'ava', snapchat: 'ava_snap');
+    expect(await accounts.open(SocialPlatform.instagram), isTrue);
+    expect(await accounts.open(SocialPlatform.snapchat), isTrue);
+    expect(opened, [
+      'https://www.instagram.com/ava/',
+      'https://www.snapchat.com/add/ava_snap',
+    ]);
+  });
+
+  testWidgets('says so when nothing could be opened', (tester) async {
+    recordOpenedLinks(appInstalled: true, error: PlatformException(code: 'x'));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder:
+                (context) => TextButton(
+                  onPressed:
+                      () => SocialAccounts(
+                        instagram: 'ava',
+                      ).openOrExplain(context, SocialPlatform.instagram),
+                  child: const Text('Open'),
+                ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Could not open Instagram.'), findsOneWidget);
   });
 
   test('a missing account or a failing link does not throw', () async {

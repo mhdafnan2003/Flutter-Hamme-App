@@ -1,7 +1,8 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/app_user.dart';
+import '../../utils/popups/app_snack_bar.dart';
 
 enum SocialPlatform {
   instagram('Instagram'),
@@ -47,17 +48,39 @@ class SocialAccounts {
   /// Instagram first, Snapchat when that is the only one, otherwise null.
   SocialPlatform? get preferred => SocialPlatform.values.where(has).firstOrNull;
 
-  /// Opens the profile in the social app, or on the web without the app.
-  Future<void> open(SocialPlatform platform) async {
-    if (!has(platform)) return;
+  /// Opens the profile in the social app, or on the web when the app is
+  /// missing or refuses the link. Returns whether anything opened.
+  Future<bool> open(SocialPlatform platform) async {
+    if (!has(platform)) return false;
     final handle = Uri.encodeComponent(this.handle(platform));
-    final appUri = platform._appUri(handle);
+    return await _tryLaunch(platform._appUri(handle), onlyIfInstalled: true) ||
+        await _tryLaunch(platform._webUri(handle));
+  }
+
+  /// Like [open], but tells the user when nothing opened.
+  Future<void> openOrExplain(
+    BuildContext context,
+    SocialPlatform platform,
+  ) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (await open(platform)) return;
+    AppSnackBar.showOn(
+      messenger,
+      'Could not open ${platform.label}.',
+      type: AppSnackBarType.error,
+    );
+  }
+
+  static Future<bool> _tryLaunch(
+    Uri uri, {
+    bool onlyIfInstalled = false,
+  }) async {
     try {
-      final uri =
-          await canLaunchUrl(appUri) ? appUri : platform._webUri(handle);
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (onlyIfInstalled && !await canLaunchUrl(uri)) return false;
+      return await launchUrl(uri, mode: LaunchMode.externalApplication);
     } catch (error) {
       debugPrint('Could not open social profile: $error');
+      return false;
     }
   }
 }

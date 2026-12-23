@@ -43,7 +43,7 @@ class _MatchReplyActionsState extends State<MatchReplyActions> {
       );
       return;
     }
-    await widget.accounts.open(platform);
+    await widget.accounts.openOrExplain(context, platform);
   }
 
   Widget _switch() {
