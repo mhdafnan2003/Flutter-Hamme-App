@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hamme_app/core/widgets/animated_spoiler.dart';
+import 'package:hamme_app/core/widgets/anonymous_photo.dart';
 import 'package:hamme_app/features/matches/presentation/screens/matches_screen.dart';
 import 'package:hamme_app/features/shared/presentation/widgets/get_new_reactions_button.dart';
 import 'package:hamme_app/models/match_record.dart';
@@ -176,7 +177,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('tints an anonymous row purple and shows no name', (
+  testWidgets('shows an anonymous row with a grey photo and purple text', (
     tester,
   ) async {
     await pumpMatches(
@@ -191,13 +192,8 @@ void main() {
       ))
         cover.particleColor,
     ];
-    expect(colors, const [Color(0xFF8A6CF0), Color(0xFFA78BFA)]);
-    final avatar =
-        tester
-                .widget<Container>(find.byKey(const Key('match-avatar')))
-                .decoration!
-            as BoxDecoration;
-    expect(avatar.color, const Color(0xFFE9E3FF));
+    expect(colors, const [Color(0xFF9A66FF), Color(0xFF9A66FF)]);
+    expect(find.byType(AnonymousPhoto), findsOneWidget);
     expect(find.textContaining('Anonymous'), findsNothing);
     expect(find.textContaining('@'), findsNothing);
     expect(tester.takeException(), isNull);

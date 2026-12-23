@@ -1,7 +1,6 @@
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:hamme_app/core/widgets/anonymous_photo.dart';
 import 'package:hamme_app/features/matches/presentation/screens/match_reply_screen.dart';
 import 'package:hamme_app/models/app_user.dart';
 import 'package:hamme_app/models/interaction_result.dart';
@@ -280,14 +279,17 @@ class MatchAvatar extends StatelessWidget {
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(color: ringColor, shape: BoxShape.circle),
       child: Container(
-        padding: const EdgeInsets.all(6),
+        padding: EdgeInsets.all(plainCircle ? 0 : 6),
         decoration: const BoxDecoration(
           color: Colors.white,
           shape: BoxShape.circle,
         ),
         child:
             plainCircle
-                ? const ClipOval(child: _BlurredSilhouette())
+                ? AnonymousPhoto(
+                  key: const Key('anonymous-avatar-blur'),
+                  size: size - 6,
+                )
                 : ClipOval(
                   child:
                       imageUrl != null && imageUrl!.isNotEmpty
@@ -298,59 +300,6 @@ class MatchAvatar extends StatelessWidget {
                           )
                           : _fallback(),
                 ),
-      ),
-    );
-  }
-}
-
-/// Stand-in for an anonymous voter's photo (design node l4nUs): a blurred grey
-/// silhouette. Never built from the real photo, so nothing can leak through.
-class _BlurredSilhouette extends StatelessWidget {
-  const _BlurredSilhouette();
-
-  @override
-  Widget build(BuildContext context) {
-    return ColoredBox(
-      key: const Key('anonymous-avatar-blur'),
-      color: Colors.white,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final side = constraints.biggest.shortestSide;
-          return ImageFiltered(
-            imageFilter: ui.ImageFilter.blur(
-              sigmaX: side * 0.06,
-              sigmaY: side * 0.06,
-              tileMode: TileMode.decal,
-            ),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Positioned(
-                  top: side * 0.18,
-                  child: Container(
-                    width: side * 0.36,
-                    height: side * 0.4,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFB9B4B4),
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ),
-                Positioned(
-                  top: side * 0.62,
-                  child: Container(
-                    width: side * 0.78,
-                    height: side * 0.6,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFCFCBCB),
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
       ),
     );
   }

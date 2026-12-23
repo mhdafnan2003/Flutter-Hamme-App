@@ -1,10 +1,9 @@
-import 'dart:ui' as ui;
-
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hamme_app/core/widgets/anonymous_photo.dart';
 import 'package:hamme_app/core/utils/social_launcher.dart';
 import 'package:hamme_app/core/widgets/animated_spoiler.dart';
 import 'package:hamme_app/models/match_record.dart';
@@ -183,11 +182,8 @@ class _MatchesScreenState extends ConsumerState<MatchesScreen> {
   }
 }
 
-// Purple look of an anonymous row. Change the shades here only.
-const _anonymousAvatarColor = Color(0xFFE9E3FF);
-const _anonymousSilhouetteColor = Color(0xFFB9A6F5);
-const _anonymousNameColor = Color(0xFF8A6CF0);
-const _anonymousAccountColor = Color(0xFFA78BFA);
+/// Purple grains that cover an anonymous person's name and account.
+const _anonymousTextColor = Color(0xFF9A66FF);
 
 class _MatchTile extends StatelessWidget {
   const _MatchTile({
@@ -228,43 +224,37 @@ class _MatchTile extends StatelessWidget {
       child: Row(
         children: [
           // Avatar
-          Container(
-            key: const Key('match-avatar'),
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color:
-                  isAnonymous ? _anonymousAvatarColor : const Color(0xFFE5E5EA),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child:
-                isAnonymous
-                    ? ImageFiltered(
-                      imageFilter: ui.ImageFilter.blur(
-                        sigmaX: 2.5,
-                        sigmaY: 2.5,
-                      ),
-                      child: const Icon(
-                        CupertinoIcons.person_fill,
-                        size: 42,
-                        color: _anonymousSilhouetteColor,
-                      ),
-                    )
-                    : user.avatarUrl != null && user.avatarUrl!.isNotEmpty
-                    ? Image.network(user.avatarUrl!, fit: BoxFit.cover)
-                    : Center(
-                      child: Text(
-                        name.characters.first.toUpperCase(),
-                        style: const TextStyle(
-                          fontFamily: TFonts.nunito,
-                          fontWeight: FontWeight.w900,
-                          fontSize: 20,
-                          color: Colors.black54,
+          if (isAnonymous)
+            const AnonymousPhoto(
+              key: Key('match-avatar'),
+              size: 52,
+              crispEdge: false,
+            )
+          else
+            Container(
+              key: const Key('match-avatar'),
+              width: 52,
+              height: 52,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                color: Color(0xFFE5E5EA),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child:
+                  user.avatarUrl != null && user.avatarUrl!.isNotEmpty
+                      ? Image.network(user.avatarUrl!, fit: BoxFit.cover)
+                      : Center(
+                        child: Text(
+                          name.characters.first.toUpperCase(),
+                          style: const TextStyle(
+                            fontFamily: TFonts.nunito,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 20,
+                            color: Colors.black54,
+                          ),
                         ),
                       ),
-                    ),
-          ),
+            ),
           const SizedBox(width: 16),
 
           // Name & Social
@@ -276,13 +266,13 @@ class _MatchTile extends StatelessWidget {
                   const AnimatedSpoiler(
                     width: 132,
                     height: 20,
-                    particleColor: _anonymousNameColor,
+                    particleColor: _anonymousTextColor,
                   ),
                   const SizedBox(height: 5),
                   const AnimatedSpoiler(
                     width: 96,
                     height: 14,
-                    particleColor: _anonymousAccountColor,
+                    particleColor: _anonymousTextColor,
                     semanticLabel: 'Hidden anonymous social profile',
                   ),
                 ] else ...[

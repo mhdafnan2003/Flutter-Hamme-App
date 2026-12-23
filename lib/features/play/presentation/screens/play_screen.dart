@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hamme_app/core/widgets/anonymous_photo.dart';
 import 'package:hamme_app/core/utils/app_exception.dart';
 import 'package:hamme_app/core/utils/social_launcher.dart';
 import 'package:hamme_app/core/widgets/app_close_circle_button.dart';
@@ -1920,10 +1921,7 @@ class _PlayAvatar extends StatelessWidget {
 // Play queue — main card view
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Covers an anonymous voter's photo and name on the play card.
-const _anonymousPhotoColor = Color(0xFFE3E8EF);
-const _anonymousSilhouetteColor = Color(0xFFB4BECB);
-const _anonymousPhotoBlur = 5.0;
+/// Covers an anonymous voter's name on the play card.
 const _anonymousNameColor = Colors.white;
 
 class _PlayQueue extends StatelessWidget {
@@ -2233,37 +2231,25 @@ class _PlayQueue extends StatelessWidget {
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.08),
-                                    blurRadius: 8,
-                                    offset: const Offset(0, 3),
-                                  ),
+                                  if (isAnonymous)
+                                    const BoxShadow(
+                                      color: AnonymousPhoto.backgroundColor,
+                                      blurRadius: 14,
+                                    )
+                                  else
+                                    BoxShadow(
+                                      color: Colors.black.withValues(
+                                        alpha: 0.08,
+                                      ),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 3),
+                                    ),
                                 ],
                               ),
                               child:
                                   isAnonymous
-                                      ? ImageFiltered(
-                                        imageFilter: ui.ImageFilter.blur(
-                                          sigmaX: _anonymousPhotoBlur,
-                                          sigmaY: _anonymousPhotoBlur,
-                                        ),
-                                        child: const CircleAvatar(
-                                          radius: avatarRadius,
-                                          backgroundColor: _anonymousPhotoColor,
-                                          child: ClipOval(
-                                            child: OverflowBox(
-                                              maxHeight: double.infinity,
-                                              maxWidth: double.infinity,
-                                              alignment: Alignment(0, -3),
-                                              child: Icon(
-                                                CupertinoIcons.person_fill,
-                                                color:
-                                                    _anonymousSilhouetteColor,
-                                                size: 128,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
+                                      ? const AnonymousPhoto(
+                                        size: avatarRadius * 2,
                                       )
                                       : CircleAvatar(
                                         radius: avatarRadius,
