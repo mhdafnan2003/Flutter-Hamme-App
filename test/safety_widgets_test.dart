@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -131,6 +132,14 @@ void main() {
     );
     await tap(tester, find.byTooltip('Report or block Voter u2'));
     await tap(tester, find.text('Block user'));
+    final cancel = tester.widget<Text>(find.text('Cancel'));
+    expect(
+      cancel.style?.color,
+      CupertinoColors.systemBlue.resolveFrom(
+        tester.element(find.text('Cancel')),
+      ),
+      reason: 'blue as designed, not the purple of the app theme',
+    );
     await tap(tester, find.text('Cancel'));
     expect(repository.calls, isEmpty);
     expect(find.byTooltip('Report or block Voter u2'), findsOneWidget);

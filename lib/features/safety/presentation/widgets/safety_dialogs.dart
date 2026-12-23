@@ -27,6 +27,13 @@ abstract final class SafetyTexts {
   }
 }
 
+/// Label of a button that changes nothing. Blue as designed: the app theme
+/// would tint it purple.
+Widget safetyNeutralLabel(BuildContext context, String text) => Text(
+  text,
+  style: TextStyle(color: CupertinoColors.systemBlue.resolveFrom(context)),
+);
+
 /// Asks [question] with Cancel (blue) and Yes (red).
 Future<bool> confirmSafetyAction(BuildContext context, String question) async {
   final confirmed = await showCupertinoDialog<bool>(
@@ -37,7 +44,7 @@ Future<bool> confirmSafetyAction(BuildContext context, String question) async {
           actions: [
             CupertinoDialogAction(
               onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Cancel'),
+              child: safetyNeutralLabel(dialogContext, 'Cancel'),
             ),
             CupertinoDialogAction(
               isDestructiveAction: true,
@@ -72,7 +79,7 @@ Future<void> showSafetyResult(
             CupertinoDialogAction(
               isDefaultAction: true,
               onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Back'),
+              child: safetyNeutralLabel(dialogContext, 'Back'),
             ),
           ],
         ),

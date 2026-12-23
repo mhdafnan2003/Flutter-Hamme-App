@@ -63,7 +63,7 @@ Future<void> showSafetyActions(
           ],
           cancelButton: CupertinoActionSheetAction(
             onPressed: () => Navigator.of(sheetContext).pop(),
-            child: const Text('Cancel'),
+            child: safetyNeutralLabel(sheetContext, 'Cancel'),
           ),
         ),
   );
@@ -230,7 +230,7 @@ Future<_Outcome> _runWithRetry(
               actions: [
                 CupertinoDialogAction(
                   onPressed: () => Navigator.of(dialogContext).pop(false),
-                  child: const Text('Cancel'),
+                  child: safetyNeutralLabel(dialogContext, 'Cancel'),
                 ),
                 CupertinoDialogAction(
                   isDefaultAction: true,
