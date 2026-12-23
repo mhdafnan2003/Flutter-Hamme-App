@@ -10,7 +10,6 @@ import 'package:hamme_app/features/profile/presentation/utils/change_profile_pho
 import 'package:hamme_app/utils/constants/colors.dart';
 import 'package:hamme_app/utils/constants/fonts.dart';
 import 'package:hamme_app/utils/constants/text_strings.dart';
-import 'package:hamme_app/utils/constants/image_strings.dart';
 
 class HomeProfileCard extends ConsumerStatefulWidget {
   const HomeProfileCard({super.key});
@@ -225,40 +224,6 @@ class _HomeProfileCardState extends ConsumerState<HomeProfileCard> {
                           color: TColors.grey,
                         ),
               ),
-              if (draft.socialPlatform != null &&
-                  draft.socialPlatform!.isNotEmpty)
-                Positioned(
-                  bottom: 0,
-                  right: 0,
-                  child: SizedBox(
-                    width: 32,
-                    height: 32,
-                    child: Image.asset(
-                      draft.socialPlatform == TTexts.socialInstagram
-                          ? TImages.instagramIcon
-                          : TImages.snapchatIcon,
-                      fit: BoxFit.contain,
-                      errorBuilder: (context, error, stackTrace) {
-                        return Container(
-                          decoration: BoxDecoration(
-                            color:
-                                draft.socialPlatform == TTexts.socialSnapchat
-                                    ? TColors.snapchatYellow
-                                    : TColors.hammePrimary,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            draft.socialPlatform == TTexts.socialInstagram
-                                ? CupertinoIcons.camera_fill
-                                : CupertinoIcons.chat_bubble_fill,
-                            color: Colors.white,
-                            size: 20,
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ),
               if (isChangingPhoto)
                 Positioned.fill(
                   child: DecoratedBox(

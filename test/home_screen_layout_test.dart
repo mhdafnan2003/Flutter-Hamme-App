@@ -7,6 +7,8 @@ import 'package:hamme_app/features/home/presentation/screens/home_screen.dart';
 import 'package:hamme_app/features/shared/presentation/widgets/hamme_bottom_nav_bar.dart';
 import 'package:hamme_app/models/auth_session.dart';
 import 'package:hamme_app/providers/auth_providers.dart';
+import 'package:hamme_app/utils/constants/image_strings.dart';
+import 'package:hamme_app/utils/constants/text_strings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _SignedOutAuthController extends AuthController {
@@ -104,6 +106,25 @@ void main() {
     expect(name.height, closeTo(27, 0.1));
     expect(handle.height, closeTo(16, 0.1));
     expect(handle.top, closeTo(name.bottom, 0.1));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('shows no social icon on the photo', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'onboarding_name': 'Taylor',
+      'onboarding_username': '@taylor',
+      'onboarding_social_platform': TTexts.socialInstagram,
+    });
+    await pumpHome(tester, const Size(393, 852));
+    expect(find.text('@taylor'), findsOneWidget);
+    for (final icon in [TImages.instagramIcon, TImages.snapchatIcon]) {
+      expect(
+        find.byWidgetPredicate(
+          (widget) => widget is Image && widget.image == AssetImage(icon),
+        ),
+        findsNothing,
+      );
+    }
     expect(tester.takeException(), isNull);
   });
 
