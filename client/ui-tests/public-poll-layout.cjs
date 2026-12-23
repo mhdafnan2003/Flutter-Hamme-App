@@ -24,6 +24,8 @@ const revealCountdownSeconds = 60;
       await page.evaluate(() => document.fonts.load('800 18px Nunito'));
       await page.waitForFunction(() => [...document.images].every(image => image.complete && image.naturalWidth > 0));
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      // Poll pages are drawn enlarged; box sizes on screen scale with it.
+      const zoom = await page.locator('.poll-page').evaluate(n => parseFloat(getComputedStyle(n).zoom));
       const reactions = page.getByRole('button').filter({ hasText: /Friend|Crush|Frenemy/ });
       assert.equal(await reactions.count(), 3);
       for (const button of await reactions.all()) {
@@ -33,8 +35,9 @@ const revealCountdownSeconds = 60;
       }
       if (width === 360 && height === 800) {
         const friend = await page.getByRole('button', { name: /Friend$/ }).boundingBox();
-        assert(Math.abs(friend.x - 50) < 1 && Math.abs(friend.y - 267) < 1);
-        assert.equal(friend.width, 260);
+        assert.equal(zoom, 1.1);
+        assert(Math.abs(friend.x - 44) < 1 && Math.abs(friend.y - 255) < 2, JSON.stringify(friend));
+        assert(Math.abs(friend.width - 272) < 1);
         assert.equal(await page.getByRole('button', { name: /Friend$/ }).evaluate(n => getComputedStyle(n).fontSize), '18px');
       }
       // The vote page keeps only these two links in its footer row.
@@ -64,8 +67,8 @@ const revealCountdownSeconds = 60;
       });
       assert.equal(geometry.labelPosition, 'absolute');
       assert.equal(geometry.arrowPosition, 'absolute');
-      assert(Math.abs(geometry.labelCenter - (geometry.button.x + geometry.button.width / 2 - 10)) < 1);
-      assert(Math.abs(geometry.arrowRight - (geometry.button.x + geometry.button.width - 24)) < 1);
+      assert(Math.abs(geometry.labelCenter - (geometry.button.x + geometry.button.width / 2 - 10 * zoom)) < 1);
+      assert(Math.abs(geometry.arrowRight - (geometry.button.x + geometry.button.width - 24 * zoom)) < 1);
       assert(geometry.shadow.includes('6px'), 'Raised base remains outside the glaze clipping box');
       const photoMotion = () => page.locator('.sent-photo').evaluate(n => getComputedStyle(n).animationName);
       assert.equal(await photoMotion(), 'sent-photo-bounce');
@@ -75,9 +78,9 @@ const revealCountdownSeconds = 60;
       const brand = await page.locator('footer h1').boundingBox();
       assert(brand.y >= geometry.button.y + geometry.button.height + 20, 'Footer clears the raised CTA');
       if (width === 360 && height === 800) {
-        assert.equal(geometry.button.y, 423);
-        assert.equal(geometry.button.width, 328);
-        assert.equal(geometry.button.height, 56);
+        assert(Math.abs(geometry.button.y - 444) < 2, JSON.stringify(geometry.button));
+        assert(Math.abs(geometry.button.width - 324.8) < 1);
+        assert(Math.abs(geometry.button.height - 56 * zoom) < 1);
       }
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
       if (screenshotDir) await page.screenshot({ path: `${screenshotDir}/reveal-${screenshotName}.png`, fullPage: true });

@@ -462,7 +462,7 @@ function ShareFlowApp() {
   if (loadingProfile) {
     return (
       <main className="min-h-screen bg-[linear-gradient(180deg,#9b63f7_0%,#8f48fa_48%,#7c35ff_100%)] text-white">
-        <section className="mx-auto flex min-h-screen w-full max-w-[360px] items-center justify-center px-4 text-center">
+        <section className="poll-page mx-auto flex w-full max-w-[360px] items-center justify-center px-4 text-center">
           <p className="text-lg font-bold">Loading profile...</p>
         </section>
       </main>
@@ -476,7 +476,7 @@ function ShareFlowApp() {
   if (profileError || !profile) {
     return (
       <main className="min-h-screen bg-[linear-gradient(180deg,#9b63f7_0%,#8f48fa_48%,#7c35ff_100%)] text-white">
-        <section className="mx-auto flex min-h-screen w-full max-w-[360px] flex-col items-center justify-center gap-6 px-4 text-center">
+        <section className="poll-page mx-auto flex w-full max-w-[360px] flex-col items-center justify-center gap-6 px-4 text-center">
           <p className="text-lg font-bold">{profileError || 'Profile unavailable.'}</p>
           <SiteLinks />
         </section>
@@ -492,7 +492,7 @@ function ShareFlowApp() {
     <main
       className={`public-poll-screen min-h-[100dvh] overflow-x-hidden text-white ${alreadyVoted ? 'bg-[linear-gradient(180deg,#9b63f7_0%,#8f48fa_48%,#7c35ff_100%)]' : 'bg-[linear-gradient(180deg,#9e6efe_0%,#7737fd_100%)]'}`}
     >
-      <section className={`mx-auto flex min-h-[100dvh] w-full max-w-[360px] flex-col items-center px-4 text-center ${isSent ? 'share-reveal-screen' : alreadyVoted ? 'pb-6 pt-[clamp(24px,8vh,82px)]' : 'share-question-screen'}`}>
+      <section className={`poll-page mx-auto flex w-full max-w-[360px] flex-col items-center px-4 text-center ${isSent ? 'share-reveal-screen' : alreadyVoted ? 'pb-6 pt-[clamp(24px,calc(8dvh/var(--poll-zoom)),82px)]' : 'share-question-screen'}`}>
         {isSent ? (
           <RevealScreen
             secondsLeft={secondsLeft}
@@ -1851,7 +1851,7 @@ function RevealScreen({
 function LinkExpiredScreen() {
   return (
     <main className="public-poll-screen min-h-[100dvh] overflow-x-hidden bg-[linear-gradient(180deg,#9e6efe_0%,#7737fd_100%)] text-white">
-      <section className="mx-auto flex min-h-[100dvh] w-full max-w-[360px] flex-col items-center px-4 pb-6 text-center">
+      <section className="poll-page mx-auto flex w-full max-w-[360px] flex-col items-center px-4 pb-6 text-center">
         <div className="flex flex-1 flex-col items-center justify-center gap-5">
           <h1 className="m-0 leading-none">
             <img src="/weblogohome.png" alt="Hamme" width={160} height={60} className="h-[60px] w-[160px] object-contain" />

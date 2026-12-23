@@ -41,13 +41,51 @@ body {
   color: rgb(255 255 255 / 80%);
 }
 
+/* The poll pages were drawn for a 325px wide screen; larger screens show them
+   zoomed in. Screen heights inside them are divided by the same number. */
+.poll-page {
+  --poll-zoom: 1;
+  min-height: calc(100dvh / var(--poll-zoom));
+  zoom: var(--poll-zoom);
+}
+
+@media (min-width: 340px) and (min-height: 560px) {
+  .poll-page {
+    --poll-zoom: 1.1;
+  }
+}
+
+@media (min-width: 375px) and (min-height: 600px) {
+  .poll-page {
+    --poll-zoom: 1.15;
+  }
+}
+
+@media (min-width: 390px) and (min-height: 630px) {
+  .poll-page {
+    --poll-zoom: 1.2;
+  }
+}
+
+@media (min-width: 410px) and (min-height: 660px) {
+  .poll-page {
+    --poll-zoom: 1.25;
+  }
+}
+
+@media (min-width: 768px) and (min-height: 860px) {
+  .poll-page {
+    --poll-zoom: 1.5;
+  }
+}
+
 .share-question-screen {
-  padding-top: clamp(24px, calc(48dvh - 283px), 132px);
+  padding-top: clamp(24px, calc(48dvh / var(--poll-zoom) - 283px), 132px);
   padding-bottom: 32px;
 }
 
 .share-reveal-screen {
-  padding-top: clamp(24px, calc(25dvh - 120px), 90px);
+  padding-top: clamp(24px, calc(25dvh / var(--poll-zoom) - 120px), 90px);
   padding-bottom: 30px;
 }
 
