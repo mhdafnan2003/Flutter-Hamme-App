@@ -56,6 +56,26 @@ body {
   padding-top: 30px;
 }
 
+/* The photo on the "Sent!" page bounces gently. Tune the motion here only.
+   It moves with transform, so nothing around it shifts. */
+.sent-photo {
+  --sent-photo-bounce-height: 4px;
+  --sent-photo-bounce-time: 1.6s;
+  animation: sent-photo-bounce var(--sent-photo-bounce-time) ease-in-out infinite;
+}
+
+@keyframes sent-photo-bounce {
+  50% {
+    transform: translateY(calc(-1 * var(--sent-photo-bounce-height)));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sent-photo {
+    animation: none;
+  }
+}
+
 .landing-page {
   display: flex;
   min-height: 100dvh;

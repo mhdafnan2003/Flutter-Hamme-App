@@ -1819,7 +1819,7 @@ function RevealScreen({
       <h1 className="mx-auto mt-[-6px] max-w-[296px] text-[32px] font-extrabold leading-[44px]">
         <span className="block">What does</span>
         <span className="flex min-h-[44px] items-center justify-center gap-2">
-          <span className="inline-flex h-[40px] w-[40px] shrink-0 overflow-hidden rounded-full border-2 border-white bg-[#d8b09f]">
+          <span className="sent-photo inline-flex h-[40px] w-[40px] shrink-0 overflow-hidden rounded-full border-2 border-white bg-[#d8b09f]">
             <img src={profileImage} alt={profileName} className="h-full w-full object-cover" />
           </span>
           <span className="min-w-0 [overflow-wrap:anywhere]">{profileName}</span>

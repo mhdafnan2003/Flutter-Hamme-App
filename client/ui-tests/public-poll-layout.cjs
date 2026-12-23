@@ -67,6 +67,11 @@ const revealCountdownSeconds = 60;
       assert(Math.abs(geometry.labelCenter - (geometry.button.x + geometry.button.width / 2 - 10)) < 1);
       assert(Math.abs(geometry.arrowRight - (geometry.button.x + geometry.button.width - 24)) < 1);
       assert(geometry.shadow.includes('6px'), 'Raised base remains outside the glaze clipping box');
+      const photoMotion = () => page.locator('.sent-photo').evaluate(n => getComputedStyle(n).animationName);
+      assert.equal(await photoMotion(), 'sent-photo-bounce');
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      assert.equal(await photoMotion(), 'none', 'Reduced motion stops the bounce');
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
       const brand = await page.locator('footer h1').boundingBox();
       assert(brand.y >= geometry.button.y + geometry.button.height + 20, 'Footer clears the raised CTA');
       if (width === 360 && height === 800) {
