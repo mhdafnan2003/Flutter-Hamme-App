@@ -17,7 +17,11 @@ const pendingTtlSeconds = Number.isFinite(pendingTtlSecondsRaw)
   ? Math.max(30, pendingTtlSecondsRaw)
   : 60;
 const PENDING_TTL_MS = pendingTtlSeconds * 1000;
-const REVEAL_EXTEND_MS = 5 * 60 * 1000; // 5 min grace after user taps Reveal
+// After the voter taps Reveal: time to install the app and create an account.
+const REVEAL_EXTEND_MS = 24 * 60 * 60 * 1000;
+// A web vote shows up at once. Only its push waits a moment, so that a voter who
+// already has the app (which opens by itself) is announced by name, once.
+const ANONYMOUS_PUSH_DELAY_MS = 8 * 1000;
 const VISIBLE_MATCH_WINDOW_MS = 24 * 60 * 60 * 1000;
 const INTERACTION_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 const MAX_CLIENT_CLOCK_SKEW_MS = 24 * 60 * 60 * 1000;
@@ -200,12 +204,11 @@ async function notifyVote({ toUserId, fromUser }) {
 }
 
 /**
- * Schedules the single "someone voted" push for an anonymous web vote, fired only
- * once the PENDING_TTL_SECONDS reveal window has fully elapsed. Whichever way the
- * voter's identity resolved by then decides the push: anonymous, or (if they
- * installed and created an account in time) their real name and photo.
+ * Schedules the "someone voted" push for an anonymous web vote, a few seconds
+ * after the vote (ANONYMOUS_PUSH_DELAY_MS). By then the vote may already carry
+ * the name of a voter whose installed app opened; the push then says so.
  */
-function scheduleAnonymousVoteNotification({ toUserId, pendingToken, delayMs = PENDING_TTL_MS }) {
+function scheduleAnonymousVoteNotification({ toUserId, pendingToken, delayMs = ANONYMOUS_PUSH_DELAY_MS }) {
   if (!pendingToken) return;
 
   cancelAnonymousVoteNotification(pendingToken);
@@ -219,7 +222,7 @@ function scheduleAnonymousVoteNotification({ toUserId, pendingToken, delayMs = P
       });
       if (!interaction) return;
       // No push for a vote the recipient hid or whose voter they blocked
-      // during the reveal window.
+      // in the meantime.
       if (!(await blockService.recipientStillWantsVote(interaction))) return;
       if (interaction.fromUser) {
         const fromUser = await User.findById(interaction.fromUser).select(
@@ -497,19 +500,15 @@ async function createAnonymousResponse({
       ? User.findById(fromUserId).select('username name profileImageUrl')
       : Promise.resolve(null),
     // Create an Interaction record so the play card shows and the poll counts.
-    // It stays hidden from the creator's Play queue (see getReceivedInteractions)
-    // until pendingRevealUntil passes, giving the voter the full reveal window to
-    // install and create an account before the creator ever sees or is notified
-    // about the vote.
+    // The creator sees it right away; see finalizePendingInteraction for what
+    // happens when the voter turns out to have, or later creates, an account.
     Interaction.create({
       fromUser: fromUserId || null,
       toUser: targetUser.id,
       type: normalizedType,
       metadata: {
         anonymous: !fromUserId,
-        pendingReveal: !fromUserId,
         pendingToken: deepLinkToken,
-        ...(fromUserId ? {} : { pendingRevealUntil: expiresAt }),
         source,
         sessionId: sessionId || null,
       },
@@ -540,9 +539,6 @@ async function createAnonymousResponse({
   if (fromUser) {
     await notifyVote({ toUserId: targetUser.id, fromUser });
   } else {
-    // Fires once the reveal window fully elapses. If the voter installs and
-    // creates an account before then, finalizePendingInteraction attributes the
-    // interaction to them and this same timer sends the real-name push instead.
     scheduleAnonymousVoteNotification({
       toUserId: targetUser.id,
       pendingToken: pending.pendingToken,
@@ -856,7 +852,6 @@ function isAnswered(latestByUserId, voterId, voteTime) {
  * list for the Inbox.
  */
 async function getReceivedInteractions(userId, { scope = null } = {}) {
-  const now = new Date();
   const currentUser = await User.findById(userId)
     .select('blockedUsers blockedVoterSessions')
     .lean();
@@ -865,13 +860,6 @@ async function getReceivedInteractions(userId, { scope = null } = {}) {
     toUser: userId,
     // Votes this user hid, reported or blocked (by account or web session).
     ...visibleToRecipientFilter(currentUser?.blockedVoterSessions),
-    // Hide an anonymous web vote until its reveal window fully elapses, whether
-    // it ends up staying anonymous or gets attributed to a new account in the
-    // meantime — see createAnonymousResponse / finalizePendingInteraction.
-    $or: [
-      { 'metadata.pendingRevealUntil': { $exists: false } },
-      { 'metadata.pendingRevealUntil': { $lte: now } },
-    ],
   };
 
   return scope === 'all'
@@ -1106,11 +1094,48 @@ async function detectMatchAndBuildResult({ fromUserId, targetUserId, type, repla
   };
 }
 
+/**
+ * Sends the voter's own, named poll next to the anonymous one they sent from the
+ * web before they had an account. The creator answers it like any other poll.
+ */
+async function createNamedPollFromAnonymous({ anonymousVote, token, voter }) {
+  // They may have voted on this person in the app already.
+  const existing = await Interaction.exists({
+    fromUser: voter.id,
+    toUser: anonymousVote.toUser,
+    createdAt: { $gte: new Date(Date.now() - INTERACTION_COOLDOWN_MS) },
+  });
+  if (existing) return;
+
+  const { source, sessionId } = anonymousVote.metadata || {};
+  const namedVote = await Interaction.create({
+    fromUser: voter.id,
+    toUser: anonymousVote.toUser,
+    type: anonymousVote.type,
+    metadata: {
+      anonymous: false,
+      finalizedFromPending: true,
+      pendingToken: token,
+      source: source || null,
+      sessionId: sessionId || null,
+    },
+    // A creator who hid this voter's anonymous poll doesn't get it again.
+    ...(anonymousVote.hiddenByRecipientAt
+      ? { hiddenByRecipientAt: anonymousVote.hiddenByRecipientAt }
+      : {}),
+  });
+  if (await blockService.recipientStillWantsVote(namedVote)) {
+    await notifyVote({ toUserId: anonymousVote.toUser, fromUser: voter });
+  }
+}
+
+/**
+ * Links a web vote to the signed-in voter, once per token:
+ *  - an account that existed before the vote: the poll gets the voter's name;
+ *  - an account created after the vote: the anonymous poll stays as it is and a
+ *    second, named poll is sent.
+ */
 async function finalizePendingInteraction({ token, currentUserId }) {
-  // Deliberately does NOT cancel the scheduled push here — that same timer
-  // (see scheduleAnonymousVoteNotification) fires once at the end of the reveal
-  // window and reads the interaction's fromUser at that point, so attributing it
-  // here just changes which version of the push it ends up sending.
   const pending = await findPendingByToken(token);
   if (!pending) {
     throw new ApiError(404, 'Invalid or expired reveal link.');
@@ -1174,7 +1199,33 @@ async function finalizePendingInteraction({ token, currentUserId }) {
     'metadata.pendingToken': token,
   }).sort({ createdAt: -1 });
 
+  const voter = await User.findById(currentUserId).select(
+    'username name profileImageUrl createdAt'
+  );
+  if (!voter) throw new ApiError(401, 'Unauthorized.');
+
   let result;
+  if (existingAnonymous && voter.createdAt > existingAnonymous.createdAt) {
+    // Claim the token first: the app may send it twice at the same moment, and
+    // only one of them may create the named poll.
+    const claimed = await PendingInteraction.findOneAndUpdate(
+      { deepLinkToken: token, status: 'pending' },
+      { $set: { status: 'finalized' } }
+    );
+    if (!claimed) throw new ApiError(409, 'This vote is already being sent.');
+    try {
+      await createNamedPollFromAnonymous({ anonymousVote: existingAnonymous, token, voter });
+    } catch (error) {
+      await PendingInteraction.updateOne({ deepLinkToken: token }, { $set: { status: 'pending' } });
+      throw error;
+    }
+    return detectMatchAndBuildResult({
+      fromUserId: currentUserId,
+      targetUserId: pending.targetUserId,
+      type: pending.type,
+    });
+  }
+
   if (existingAnonymous) {
     // If the creator already answered while this voter was anonymous, preserve
     // that answer as a normal reciprocal interaction during attribution. This
@@ -1186,7 +1237,6 @@ async function finalizePendingInteraction({ token, currentUserId }) {
       existingAnonymous.metadata = {
         ...(existingAnonymous.metadata || {}),
         anonymous: false,
-        pendingReveal: false,
         finalizedFromPending: true,
       };
       // The voter is now named, so their device and area hints have no use;
@@ -1232,10 +1282,14 @@ async function finalizePendingInteraction({ token, currentUserId }) {
       type: pending.type,
       enforceCardLimit: false,
     });
-    // No immediate "voted on your poll" push here: the creator can't have seen
-    // this card yet (it's still hidden behind pendingRevealUntil), so the
-    // scheduled timer from createAnonymousResponse will send it, with this
-    // now-attributed fromUser, once the reveal window elapses.
+    // A push still waiting reads the name when it fires. If it already went out
+    // as anonymous, tell the creator who it was.
+    if (
+      !pendingAnonymousPushTimers.has(token) &&
+      (await blockService.recipientStillWantsVote(existingAnonymous))
+    ) {
+      await notifyVote({ toUserId: pending.targetUserId, fromUser: voter });
+    }
   } else {
     // Backward compatibility for records created before pendingToken metadata existed.
     result = await createInteractionByTargetId({
