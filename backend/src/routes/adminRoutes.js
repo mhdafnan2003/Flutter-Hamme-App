@@ -8,6 +8,7 @@ const validateRequest = require('../middleware/validateRequest');
 const adminPanelHtml = require('../views/adminPanel');
 
 const { requireOwner } = adminMiddleware;
+
 const router = express.Router();
 
 // Slows down password guessing on the sign-in endpoints.
@@ -164,6 +165,7 @@ router.patch(
   [
     body('freeUserCardLimit').optional().isInt({ min: 1, max: 1000 }),
     body('cardCooldownMinutes').optional().isInt({ min: 1, max: 1440 }),
+    body('instagramUrl').optional().isString().isLength({ max: 200 }),
   ],
   validateRequest,
   adminController.updateConfig

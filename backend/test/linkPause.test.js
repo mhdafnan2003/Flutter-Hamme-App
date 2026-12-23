@@ -122,6 +122,7 @@ function publicController({ user, onVote = async () => ({ ok: true }) }) {
   const calls = { hints: 0 };
   const controller = load('controllers/publicController.js', {
     '../services/userService': { getPublicProfile: async () => ({ user, matchedBy: 'shareCode' }) },
+    '../services/appConfigService': {},
     '../services/interactionService': { createAnonymousResponse: onVote },
     '../services/senderHintsService': {
       buildSenderHints: async () => { calls.hints += 1; return { device: 'x' }; },

@@ -12,10 +12,11 @@ let cachedConfig = null;
 let cachedConfigAt = 0;
 
 function toConfig(doc) {
-  if (!doc) return { ...DEFAULTS };
+  if (!doc) return { ...DEFAULTS, instagramUrl: '' };
   return {
     freeUserCardLimit: doc.freeUserCardLimit,
     cardCooldownMinutes: doc.cardCooldownMinutes,
+    instagramUrl: doc.instagramUrl || '',
   };
 }
 
@@ -27,10 +28,11 @@ async function getConfig() {
   return { ...cachedConfig };
 }
 
-async function updateConfig({ freeUserCardLimit, cardCooldownMinutes }) {
+async function updateConfig({ freeUserCardLimit, cardCooldownMinutes, instagramUrl }) {
   const update = {};
   if (freeUserCardLimit != null) update.freeUserCardLimit = Number(freeUserCardLimit);
   if (cardCooldownMinutes != null) update.cardCooldownMinutes = Number(cardCooldownMinutes);
+  if (instagramUrl != null) update.instagramUrl = instagramUrl;
 
   const config = await AppConfig.findOneAndUpdate(
     {},

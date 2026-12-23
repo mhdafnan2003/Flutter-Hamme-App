@@ -30,6 +30,9 @@ router.get(
   publicController.getPublicProfile
 );
 
+// Links the app shows that an owner can change in the admin panel.
+router.get('/app-links', publicController.getAppLinks);
+
 router.post(
   '/anonymous-response',
   // The web vote page sends its JSON as text/plain: that keeps the request a

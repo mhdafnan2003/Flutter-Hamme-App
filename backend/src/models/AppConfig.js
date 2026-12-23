@@ -26,6 +26,8 @@ const appConfigSchema = new mongoose.Schema(
       min: 1,
       max: 1440,
     },
+    // Opened by "Follow us on instagram" in the app. Empty: the app's own link.
+    instagramUrl: { type: String, trim: true, maxlength: 100 },
     reminders: {
       type: new mongoose.Schema(
         {

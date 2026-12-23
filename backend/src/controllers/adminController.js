@@ -8,6 +8,8 @@ const auditService = require('../services/auditService');
 const billingService = require('../services/billingService');
 const revenueService = require('../services/revenueService');
 const reminderService = require('../services/reminderService');
+const ApiError = require('../utils/ApiError');
+const { normalizeInstagramLink } = require('../utils/instagramLink');
 const { hasValidAdminKey } = require('../middleware/adminMiddleware');
 const ApiError = require('../utils/ApiError');
 
@@ -172,14 +174,31 @@ async function getConfig(req, res) {
 async function updateConfig(req, res) {
   const before = await appConfigService.getConfig();
   const { freeUserCardLimit, cardCooldownMinutes } = req.body;
-  const config = await appConfigService.updateConfig({ freeUserCardLimit, cardCooldownMinutes });
+  const instagramUrl = req.body.instagramUrl == null
+    ? undefined
+    : normalizeInstagramLink(req.body.instagramUrl);
+  if (instagramUrl === null) {
+    throw new ApiError(422, 'Enter an Instagram name (@name) or an instagram.com profile link.');
+  }
+  const config = await appConfigService.updateConfig({
+    freeUserCardLimit,
+    cardCooldownMinutes,
+    instagramUrl,
+  });
+  const instagramChange = (config.instagramUrl || '') === before.instagramUrl
+    ? ''
+    : `, Instagram link: ${before.instagramUrl || 'default'} → ${config.instagramUrl || 'default'}`;
   await auditService.record(req, 'config.update', {
     targetType: 'config',
-    summary: `Changed play settings: ${before.freeUserCardLimit} → ${config.freeUserCardLimit} cards, ` +
-      `${before.cardCooldownMinutes} → ${config.cardCooldownMinutes} min cooldown`,
+    summary: `Changed settings: ${before.freeUserCardLimit} → ${config.freeUserCardLimit} cards, ` +
+      `${before.cardCooldownMinutes} → ${config.cardCooldownMinutes} min cooldown${instagramChange}`,
     details: {
       before,
-      after: { freeUserCardLimit: config.freeUserCardLimit, cardCooldownMinutes: config.cardCooldownMinutes },
+      after: {
+        freeUserCardLimit: config.freeUserCardLimit,
+        cardCooldownMinutes: config.cardCooldownMinutes,
+        instagramUrl: config.instagramUrl || '',
+      },
     },
   });
   return res.status(200).json({ config });

@@ -1,3 +1,4 @@
+const appConfigService = require('../services/appConfigService');
 const userService = require('../services/userService');
 const interactionService = require('../services/interactionService');
 const senderHintsService = require('../services/senderHintsService');
@@ -60,7 +61,14 @@ async function createAnonymousResponse(req, res) {
   return res.status(201).json(result);
 }
 
+async function getAppLinks(req, res) {
+  const { instagramUrl } = await appConfigService.getConfig();
+  res.set('Cache-Control', 'public, max-age=60');
+  return res.status(200).json({ instagramUrl: instagramUrl || null });
+}
+
 module.exports = {
+  getAppLinks,
   getPublicProfile,
   createAnonymousResponse,
 };

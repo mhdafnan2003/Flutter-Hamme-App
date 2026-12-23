@@ -461,7 +461,7 @@ module.exports = `<!doctype html>
   </section>
 
   <section class="card" id="settings" data-view-section="settings" hidden>
-    <div class="section-title">⚙️ Play Settings</div>
+    <div class="section-title">⚙️ Settings</div>
     <div class="settings-row">
       <div>
         <label for="cardLimit">Free card limit per session</label>
@@ -472,6 +472,11 @@ module.exports = `<!doctype html>
         <label for="cooldownMinutes">Cooldown duration (minutes)</label>
         <input id="cooldownMinutes" class="number-input" type="number" min="1" max="1440" placeholder="${DEFAULTS.cardCooldownMinutes}" />
         <div class="hint">How many minutes free users wait before seeing more cards.</div>
+      </div>
+      <div>
+        <label for="instagramUrl">Instagram link</label>
+        <input id="instagramUrl" class="number-input" type="text" maxlength="200" autocomplete="off" placeholder="@hamme.app" />
+        <div class="hint">Opened by &ldquo;Follow us on instagram&rdquo; in the app. Name or full link. Empty uses the app&rsquo;s own.</div>
       </div>
       <div style="flex:0 0 auto;">
         <button type="button" class="btn-primary" id="saveSettings">Save Settings</button>
@@ -1695,6 +1700,7 @@ module.exports = `<!doctype html>
       if (data && data.config) {
         $('cardLimit').value = data.config.freeUserCardLimit || ${DEFAULTS.freeUserCardLimit};
         $('cooldownMinutes').value = data.config.cardCooldownMinutes || ${DEFAULTS.cardCooldownMinutes};
+        $('instagramUrl').value = data.config.instagramUrl || '';
       }
     } catch (e) {
       // Non-fatal: leave placeholders
@@ -1709,7 +1715,12 @@ module.exports = `<!doctype html>
     if (!cooldown || cooldown < 1) { setSettingsStatus('Cooldown must be at least 1 minute.', 'err'); return; }
     setSettingsStatus('Saving…');
     try {
-      await api('/config', { method: 'PATCH', body: JSON.stringify({ freeUserCardLimit: cardLimit, cardCooldownMinutes: cooldown }) });
+      var saved = await api('/config', { method: 'PATCH', body: JSON.stringify({
+        freeUserCardLimit: cardLimit,
+        cardCooldownMinutes: cooldown,
+        instagramUrl: $('instagramUrl').value.trim(),
+      }) });
+      $('instagramUrl').value = (saved && saved.config && saved.config.instagramUrl) || '';
       setSettingsStatus('Settings saved!', 'ok');
     } catch (e) {
       setSettingsStatus(e.message, 'err');
