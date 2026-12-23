@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const DEFAULTS = require('../config/cardLimitDefaults');
 
 // "Reminders to post" push settings, edited from the admin panel's Reminders
 // section. reminderService.normalizeSettings fills in defaults, so a missing
@@ -13,8 +14,18 @@ const reminderVariantSchema = new mongoose.Schema(
 
 const appConfigSchema = new mongoose.Schema(
   {
-    freeUserCardLimit: { type: Number, default: 20, min: 1, max: 1000 },
-    cardCooldownMinutes: { type: Number, default: 5, min: 1, max: 1440 },
+    freeUserCardLimit: {
+      type: Number,
+      default: DEFAULTS.freeUserCardLimit,
+      min: 1,
+      max: 1000,
+    },
+    cardCooldownMinutes: {
+      type: Number,
+      default: DEFAULTS.cardCooldownMinutes,
+      min: 1,
+      max: 1440,
+    },
     reminders: {
       type: new mongoose.Schema(
         {

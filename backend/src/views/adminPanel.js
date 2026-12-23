@@ -13,7 +13,10 @@
 // All user-controlled strings are HTML-escaped before rendering, and only
 // http(s)/data:image URLs are ever placed in an <img src>.
 // NOTE: this whole page is a JS template literal. Inside it, double every
-// backslash and never use backticks or a dollar sign followed by a brace.
+// backslash and never use backticks. A dollar sign followed by a brace inserts
+// a server-side value; only the card limit defaults use that.
+const DEFAULTS = require('../config/cardLimitDefaults');
+
 module.exports = `<!doctype html>
 <html lang="en">
 <head>
@@ -462,12 +465,12 @@ module.exports = `<!doctype html>
     <div class="settings-row">
       <div>
         <label for="cardLimit">Free card limit per session</label>
-        <input id="cardLimit" class="number-input" type="number" min="1" max="1000" placeholder="20" />
+        <input id="cardLimit" class="number-input" type="number" min="1" max="1000" placeholder="${DEFAULTS.freeUserCardLimit}" />
         <div class="hint">How many cards free users can view before cooldown.</div>
       </div>
       <div>
         <label for="cooldownMinutes">Cooldown duration (minutes)</label>
-        <input id="cooldownMinutes" class="number-input" type="number" min="1" max="1440" placeholder="5" />
+        <input id="cooldownMinutes" class="number-input" type="number" min="1" max="1440" placeholder="${DEFAULTS.cardCooldownMinutes}" />
         <div class="hint">How many minutes free users wait before seeing more cards.</div>
       </div>
       <div style="flex:0 0 auto;">
@@ -1690,8 +1693,8 @@ module.exports = `<!doctype html>
     try {
       var data = await api('/config');
       if (data && data.config) {
-        $('cardLimit').value = data.config.freeUserCardLimit || 20;
-        $('cooldownMinutes').value = data.config.cardCooldownMinutes || 5;
+        $('cardLimit').value = data.config.freeUserCardLimit || ${DEFAULTS.freeUserCardLimit};
+        $('cooldownMinutes').value = data.config.cardCooldownMinutes || ${DEFAULTS.cardCooldownMinutes};
       }
     } catch (e) {
       // Non-fatal: leave placeholders
