@@ -41,51 +41,23 @@ body {
   color: rgb(255 255 255 / 80%);
 }
 
-/* The poll pages were drawn for a 325px wide screen; larger screens show them
-   zoomed in. Screen heights inside them are divided by the same number. */
+/* The poll pages use the design's own numbers (Figma frame: 360 x 800) and are
+   scaled as a whole to the screen's width; main.jsx sets --poll-zoom. Screen
+   heights inside them are divided by the same number. */
 .poll-page {
-  --poll-zoom: 1;
-  min-height: calc(100dvh / var(--poll-zoom));
-  zoom: var(--poll-zoom);
+  min-height: calc(100dvh / var(--poll-zoom, 1));
+  zoom: var(--poll-zoom, 1);
 }
 
-@media (min-width: 340px) and (min-height: 560px) {
-  .poll-page {
-    --poll-zoom: 1.1;
-  }
-}
-
-@media (min-width: 375px) and (min-height: 600px) {
-  .poll-page {
-    --poll-zoom: 1.15;
-  }
-}
-
-@media (min-width: 390px) and (min-height: 630px) {
-  .poll-page {
-    --poll-zoom: 1.2;
-  }
-}
-
-@media (min-width: 410px) and (min-height: 660px) {
-  .poll-page {
-    --poll-zoom: 1.25;
-  }
-}
-
-@media (min-width: 768px) and (min-height: 860px) {
-  .poll-page {
-    --poll-zoom: 1.5;
-  }
-}
-
+/* Starts at the design's share of the screen height (101 and 80 of 800), and
+   moves up only when the content would not fit otherwise. */
 .share-question-screen {
-  padding-top: clamp(24px, calc(48dvh / var(--poll-zoom) - 283px), 132px);
+  padding-top: clamp(24px, calc(100dvh / var(--poll-zoom, 1) - 480px), calc(12.65dvh / var(--poll-zoom, 1)));
   padding-bottom: 32px;
 }
 
 .share-reveal-screen {
-  padding-top: clamp(24px, calc(25dvh / var(--poll-zoom) - 120px), 90px);
+  padding-top: clamp(24px, calc(100dvh / var(--poll-zoom, 1) - 580px), calc(10dvh / var(--poll-zoom, 1)));
   padding-bottom: 30px;
 }
 

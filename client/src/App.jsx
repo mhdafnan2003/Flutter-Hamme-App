@@ -486,13 +486,12 @@ function ShareFlowApp() {
 
   const profileName = profile.name ?? 'User';
   const profileImage = optimizeProfileImage(profile.profileImageUrl) || fallbackProfileImage;
-  const isQuestion = !isSent && !alreadyVoted;
 
   return (
     <main
       className={`public-poll-screen min-h-[100dvh] overflow-x-hidden text-white ${alreadyVoted ? 'bg-[linear-gradient(180deg,#9b63f7_0%,#8f48fa_48%,#7c35ff_100%)]' : 'bg-[linear-gradient(180deg,#9e6efe_0%,#7737fd_100%)]'}`}
     >
-      <section className={`poll-page mx-auto flex w-full max-w-[360px] flex-col items-center px-4 text-center ${isSent ? 'share-reveal-screen' : alreadyVoted ? 'pb-6 pt-[clamp(24px,calc(8dvh/var(--poll-zoom)),82px)]' : 'share-question-screen'}`}>
+      <section className={`poll-page mx-auto flex w-full max-w-[360px] flex-col items-center px-4 text-center ${isSent ? 'share-reveal-screen' : alreadyVoted ? 'pb-6 pt-[calc(10dvh/var(--poll-zoom,1))]' : 'share-question-screen'}`}>
         {isSent ? (
           <RevealScreen
             secondsLeft={secondsLeft}
@@ -526,7 +525,7 @@ function ShareFlowApp() {
             )}
           </h1>
           <p className="poll-tagline text-[12px] font-extrabold leading-[15px]">play games &amp; meet people</p>
-          <SiteLinks className="mt-6" legalOnly={isQuestion} />
+          <SiteLinks className="mt-6" legalOnly />
           <a
             href={`mailto:${legal.supportEmail}?subject=${encodeURIComponent(`Report profile: ${shareCode}`)}`}
             className="mt-3 text-[11px] font-semibold text-white/55 underline underline-offset-2 transition hover:text-white"
@@ -1783,12 +1782,12 @@ function RevealScreen({
 
   return (
     <div className="w-full">
-      <div className="mx-auto flex h-[24px] w-[94px] items-center justify-center rounded-full border border-white/80 bg-white/10 text-[18px] font-extrabold">
-        <span className="relative mr-[7px] h-[19px] w-[19px] shrink-0 overflow-hidden">
+      <div className="mx-auto flex h-[24px] w-[94px] items-center rounded-full border border-white/80 bg-white/10 pl-[2px] text-[18px] text-white/85 font-extrabold">
+        <span className="relative mr-[10px] h-[20px] w-[20px] shrink-0 overflow-hidden rounded-full">
           <img
             src="/tic.png"
             alt=""
-            className="absolute left-1/2 top-1/2 h-[48px] w-[48px] max-w-none -translate-x-1/2 -translate-y-1/2"
+            className="absolute left-1/2 top-1/2 h-[64px] w-[64px] max-w-none -translate-x-1/2 -translate-y-1/2"
           />
         </span>
         Sent!
@@ -1875,12 +1874,12 @@ function LinkExpiredScreen() {
 function AlreadyVotedScreen({ profileName, profileImage }) {
   return (
     <div className="w-full">
-      <div className="mx-auto flex h-[25px] w-[96px] items-center justify-center rounded-full border border-white/80 bg-white/10 text-[18px] font-extrabold">
-        <span className="relative mr-[7px] h-[19px] w-[19px] shrink-0 overflow-hidden">
+      <div className="mx-auto flex h-[24px] w-[94px] items-center rounded-full border border-white/80 bg-white/10 pl-[2px] text-[18px] text-white/85 font-extrabold">
+        <span className="relative mr-[10px] h-[20px] w-[20px] shrink-0 overflow-hidden rounded-full">
           <img
             src="/tic.png"
             alt=""
-            className="absolute left-1/2 top-1/2 h-[48px] w-[48px] max-w-none -translate-x-1/2 -translate-y-1/2"
+            className="absolute left-1/2 top-1/2 h-[64px] w-[64px] max-w-none -translate-x-1/2 -translate-y-1/2"
           />
         </span>
         Sent!
