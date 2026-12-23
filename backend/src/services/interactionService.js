@@ -327,6 +327,7 @@ async function createInteraction({ fromUserId, shareCode, type }) {
         type: normalizedType,
         triggeredBy: fromUserId,
         lastMatchedAt: new Date(),
+        $unset: { hiddenBy: 1 },
       },
       {
         upsert: true,
@@ -365,6 +366,7 @@ async function getMatchesForUser(userId) {
       },
     ],
     $or: [{ userA: userId }, { userB: userId }],
+    hiddenBy: { $ne: userId },
     $nor: [
       { userA: { $in: blockedUserIds } },
       { userB: { $in: blockedUserIds } },
@@ -391,6 +393,7 @@ async function getMatchesForUser(userId) {
     'metadata.anonymous': true,
     'metadata.anonymousMatched': true,
     'metadata.creatorRespondedAt': { $gte: visibleSince },
+    matchHiddenAt: null,
     ...visibleToRecipientFilter(blockedVoterSessions),
   }).sort({ 'metadata.creatorRespondedAt': -1 });
 
@@ -633,6 +636,7 @@ async function createInteractionByTargetId({
         type: normalizedType,
         triggeredBy: fromUserId,
         lastMatchedAt: new Date(),
+        $unset: { hiddenBy: 1 },
       },
       {
         upsert: true,
@@ -1081,6 +1085,7 @@ async function detectMatchAndBuildResult({ fromUserId, targetUserId, type, repla
           type,
           triggeredBy: fromUserId,
           lastMatchedAt: new Date(),
+          $unset: { hiddenBy: 1 },
         },
         { upsert: true, new: true, setDefaultsOnInsert: true }
       ).populate('userA userB', MATCHED_USER_FIELDS);

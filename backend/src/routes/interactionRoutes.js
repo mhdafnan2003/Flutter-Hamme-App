@@ -66,6 +66,12 @@ router.get(
   validateRequest,
   interactionController.getSenderHints
 );
+router.post(
+  '/matches/:matchId/hide',
+  [param('matchId').matches(/^(anonymous:)?[0-9a-f]{24}$/i)],
+  validateRequest,
+  interactionController.hideMatch
+);
 router.get('/received', interactionController.getReceivedInteractions);
 router.post(
   '/:id/report',

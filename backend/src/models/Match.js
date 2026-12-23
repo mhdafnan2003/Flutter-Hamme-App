@@ -28,6 +28,12 @@ const matchSchema = new mongoose.Schema(
       default: Date.now,
       index: true,
     },
+    // Whoever removed this match from their own list. The other person still
+    // sees it and is never told. Emptied when the two match again.
+    hiddenBy: {
+      type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+      default: undefined,
+    },
   },
   {
     timestamps: { createdAt: true, updatedAt: false },
@@ -36,6 +42,7 @@ const matchSchema = new mongoose.Schema(
       transform: (_, ret) => {
         ret.id = ret._id.toString();
         delete ret._id;
+        delete ret.hiddenBy;
         return ret;
       },
     },

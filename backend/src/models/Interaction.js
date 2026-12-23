@@ -30,6 +30,11 @@ const interactionSchema = new mongoose.Schema(
     hiddenByRecipientAt: {
       type: Date,
     },
+    // Set when the recipient removes the anonymous match this vote made from
+    // their match list. The vote itself stays in their feed.
+    matchHiddenAt: {
+      type: Date,
+    },
     // Approximate device and area of an anonymous web voter, shown to the
     // recipient as Pro "Sender hints" (see senderHintsService). Never holds an
     // IP address. Not selected by default and never serialized: only the
@@ -50,6 +55,7 @@ const interactionSchema = new mongoose.Schema(
         delete ret._id;
         // The voter must not learn that the recipient hid their vote.
         delete ret.hiddenByRecipientAt;
+        delete ret.matchHiddenAt;
         delete ret.senderHints;
         return ret;
       },

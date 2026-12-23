@@ -119,6 +119,27 @@ async function hideInteraction(userId, interactionId) {
   }
 }
 
+const ANONYMOUS_MATCH_PREFIX = 'anonymous:';
+
+/**
+ * Removes a match from this user's own list. The other person keeps theirs, and
+ * the votes behind the match stay in the feed.
+ */
+async function hideMatch(userId, matchId) {
+  const result = matchId.startsWith(ANONYMOUS_MATCH_PREFIX)
+    ? await Interaction.updateOne(
+      { _id: matchId.slice(ANONYMOUS_MATCH_PREFIX.length), toUser: userId, fromUser: null },
+      { $set: { matchHiddenAt: new Date() } }
+    )
+    : await Match.updateOne(
+      { _id: matchId, $or: [{ userA: userId }, { userB: userId }] },
+      { $addToSet: { hiddenBy: userId } }
+    );
+  if (!result.matchedCount) {
+    throw new ApiError(404, 'Match not found.');
+  }
+}
+
 /**
  * Blocks whoever sent a vote the user received, without filing a report: a
  * named sender by account, an anonymous web voter by browser session. The vote
@@ -184,6 +205,7 @@ module.exports = {
   clearAnonymousBlocks,
   listBlocked,
   hideInteraction,
+  hideMatch,
   blockInteractionSender,
   assertVoterSessionAllowed,
   recipientStillWantsVote,

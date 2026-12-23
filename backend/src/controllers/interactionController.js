@@ -134,6 +134,11 @@ async function reportInteraction(req, res) {
   return res.status(201).json({ reportId: result.reportId, hidden: true, blocked: result.blocked });
 }
 
+async function hideMatch(req, res) {
+  await blockService.hideMatch(req.auth.userId, req.params.matchId);
+  return res.status(200).json({ hidden: true });
+}
+
 async function hideInteraction(req, res) {
   await blockService.hideInteraction(req.auth.userId, req.params.id);
   return res.status(200).json({ hidden: true });
@@ -156,6 +161,7 @@ module.exports = {
   getPendingInteraction,
   getLimitStatus,
   reportInteraction,
+  hideMatch,
   hideInteraction,
   blockInteractionSender,
 };
