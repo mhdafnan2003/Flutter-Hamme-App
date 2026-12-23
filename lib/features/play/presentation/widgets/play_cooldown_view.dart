@@ -97,6 +97,14 @@ class _PlayCooldownViewState extends State<PlayCooldownView> {
     return 1 - (_remaining.inSeconds / totalSeconds).clamp(0.0, 1.0);
   }
 
+  /// The server sets the limit, so the text shows the number it really used.
+  String get _seenAllText {
+    final maxCards = widget.status.maxCards;
+    return maxCards == null
+        ? 'You’ve seen all free profiles'
+        : 'You’ve seen all $maxCards free profiles';
+  }
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -116,9 +124,9 @@ class _PlayCooldownViewState extends State<PlayCooldownView> {
                 Text.rich(
                   TextSpan(
                     children: [
-                      const TextSpan(
+                      TextSpan(
                         text:
-                            'You’ve seen all free profiles\nYour next match could be in the queue ',
+                            '$_seenAllText\nYour next match could be in the queue ',
                       ),
                       WidgetSpan(
                         alignment: PlaceholderAlignment.middle,

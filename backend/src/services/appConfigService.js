@@ -3,7 +3,7 @@ const CardSession = require('../models/CardSession');
 const User = require('../models/User');
 const { hasProAccess } = require('../utils/proEntitlement');
 
-const DEFAULTS = { freeUserCardLimit: 10, cardCooldownMinutes: 5 };
+const DEFAULTS = { freeUserCardLimit: 20, cardCooldownMinutes: 5 };
 // The config changes only from the admin panel, but was read on every card
 // view and every limit-status request. A short cache removes that query.
 const CONFIG_CACHE_MS = 60 * 1000;

@@ -462,7 +462,7 @@ module.exports = `<!doctype html>
     <div class="settings-row">
       <div>
         <label for="cardLimit">Free card limit per session</label>
-        <input id="cardLimit" class="number-input" type="number" min="1" max="1000" placeholder="10" />
+        <input id="cardLimit" class="number-input" type="number" min="1" max="1000" placeholder="20" />
         <div class="hint">How many cards free users can view before cooldown.</div>
       </div>
       <div>
@@ -1690,7 +1690,7 @@ module.exports = `<!doctype html>
     try {
       var data = await api('/config');
       if (data && data.config) {
-        $('cardLimit').value = data.config.freeUserCardLimit || 10;
+        $('cardLimit').value = data.config.freeUserCardLimit || 20;
         $('cooldownMinutes').value = data.config.cardCooldownMinutes || 5;
       }
     } catch (e) {

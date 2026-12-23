@@ -37,7 +37,7 @@ class _CooldownLimit extends PlayLimitStatusNotifier {
     limited: true,
     isPro: false,
     viewsLeft: 0,
-    maxCards: 12,
+    maxCards: 20,
     resetAt: DateTime.now().add(const Duration(minutes: 3)),
     cooldownMinutes: 3,
   );
@@ -347,6 +347,10 @@ void main() {
         cooldown: true,
       );
       expect(tester.takeException(), isNull);
+      expect(
+        find.textContaining('You’ve seen all 20 free profiles\n'),
+        findsOneWidget,
+      );
       await screenshot(tester, 'cooldown-${size.width.toInt()}');
       await tester.ensureVisible(find.text('Play Now'));
       expect(find.text('Play Now').hitTestable(), findsOneWidget);

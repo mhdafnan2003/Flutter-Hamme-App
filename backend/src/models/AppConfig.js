@@ -13,7 +13,7 @@ const reminderVariantSchema = new mongoose.Schema(
 
 const appConfigSchema = new mongoose.Schema(
   {
-    freeUserCardLimit: { type: Number, default: 10, min: 1, max: 1000 },
+    freeUserCardLimit: { type: Number, default: 20, min: 1, max: 1000 },
     cardCooldownMinutes: { type: Number, default: 5, min: 1, max: 1440 },
     reminders: {
       type: new mongoose.Schema(
