@@ -51,7 +51,7 @@ void main() {
             (widget.image as AssetImage).assetName ==
                 'assets/icons/insta-outline-white.png',
       ),
-      findsNWidgets(2),
+      findsOneWidget, // on the button; the switch needs two accounts
     );
     await tester.ensureVisible(find.text('Reply'));
     await tester.tap(find.text('Reply'));

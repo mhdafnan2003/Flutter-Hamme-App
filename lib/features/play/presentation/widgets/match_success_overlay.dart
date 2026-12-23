@@ -1,36 +1,33 @@
-import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
-import 'package:hamme_app/core/widgets/animated_spoiler.dart';
-import 'package:hamme_app/core/widgets/app_close_circle_button.dart';
-import 'package:hamme_app/features/sender_hints/presentation/widgets/see_hints_button.dart';
-import 'package:hamme_app/models/interaction_type.dart';
+import 'package:hamme_app/features/matches/presentation/screens/match_reply_screen.dart';
+import 'package:hamme_app/models/app_user.dart';
 import 'package:hamme_app/models/interaction_result.dart';
+import 'package:hamme_app/models/interaction_type.dart';
 import 'package:hamme_app/models/match_record.dart';
 import 'package:hamme_app/utils/constants/fonts.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 
-import 'match_share_export_widget.dart';
-import 'package:hamme_app/utils/popups/app_snack_bar.dart';
-
+/// Look and wording of a match, per type.
 class MatchThemeConfig {
+  const MatchThemeConfig({
+    required this.choiceText,
+    this.bgGradient = _pinkGradient,
+    this.solidBorder = _pink,
+    this.socialPillColor = _pinkPill,
+  });
+
+  // Every match type is pink, as in the design. To give Friend or Frenemy its
+  // own colors again, pass them in [fromType].
+  static const _pink = Color(0xFFFF3C9E);
+  static const _pinkGradient = [Color(0xFFCF59E7), _pink];
+  static const _pinkPill = Color(0xFFF589DE);
+
   final List<Color> bgGradient;
   final Color solidBorder;
   final Color socialPillColor;
-  final String emoji;
   final String choiceText;
-
-  const MatchThemeConfig({
-    required this.bgGradient,
-    required this.solidBorder,
-    required this.socialPillColor,
-    required this.emoji,
-    required this.choiceText,
-  });
 
   String get emojiAsset => switch (choiceText) {
     'Friend' => 'assets/icons/emoji_friend.png',
@@ -43,39 +40,15 @@ class MatchThemeConfig {
   double emojiSizeInCircle(double circleSize) =>
       choiceText == 'Frenemy' ? circleSize * 2 / 3 : circleSize - 6;
 
-  static MatchThemeConfig fromType(InteractionType type) {
-    switch (type) {
-      case InteractionType.crush:
-        return const MatchThemeConfig(
-          bgGradient: [Color(0xFFCF59E7), Color(0xFFFF3C9E)],
-          solidBorder: Color(0xFFFF3C9E),
-          socialPillColor: Color(0xFFF589DE),
-          emoji: '😍',
-          choiceText: 'Crush',
-        );
-      case InteractionType.friend:
-        return const MatchThemeConfig(
-          bgGradient: [Color(0xFF00D1FF), Color(0xFF0066FF)],
-          solidBorder: Color(0xFF0066FF),
-          socialPillColor: Color(0xFF8992F5),
-          emoji: '🤝',
-          choiceText: 'Friend',
-        );
-      case InteractionType.frenemy:
-        return const MatchThemeConfig(
-          bgGradient: [Color(0xFFA5A5D7), Color(0xFF676798)],
-          solidBorder: Color(0xFF676798),
-          socialPillColor: Color(0xFF89A7F5),
-          emoji: '😈',
-          choiceText: 'Frenemy',
-        );
-    }
-  }
+  static MatchThemeConfig fromType(InteractionType type) => switch (type) {
+    InteractionType.crush => const MatchThemeConfig(choiceText: 'Crush'),
+    InteractionType.friend => const MatchThemeConfig(choiceText: 'Friend'),
+    InteractionType.frenemy => const MatchThemeConfig(choiceText: 'Frenemy'),
+  };
 }
 
-/// Full-screen celebration shown immediately after a new match is created.
-/// Existing matches use MatchReplyScreen instead, so this screen has no Reply
-/// action.
+/// Full-screen celebration shown immediately after a new match is created:
+/// the match screen, with haptics on arrival.
 class MatchSuccessOverlay extends StatefulWidget {
   const MatchSuccessOverlay({
     super.key,
@@ -93,8 +66,6 @@ class MatchSuccessOverlay extends StatefulWidget {
 }
 
 class _MatchSuccessOverlayState extends State<MatchSuccessOverlay> {
-  bool _isSharing = false;
-
   @override
   void initState() {
     super.initState();
@@ -107,417 +78,48 @@ class _MatchSuccessOverlayState extends State<MatchSuccessOverlay> {
     HapticFeedback.heavyImpact();
   }
 
-  Future<Uint8List> _renderShareImage() async {
-    final boundaryKey = GlobalKey();
-    late final OverlayEntry entry;
-
-    entry = OverlayEntry(
-      builder:
-          (_) => Positioned(
-            left: -20000,
-            top: 0,
-            child: RepaintBoundary(
-              key: boundaryKey,
-              child: SizedBox(
-                width: 1080,
-                height: 1920,
-                child: MatchShareExportWidget.fromResult(
-                  result: widget.result,
-                  myImageUrl: widget.currentUserImageUrl,
-                ),
-              ),
-            ),
-          ),
+  // The match, with gaps filled from the vote it came from.
+  MatchRecord get _match {
+    final vote = widget.result.interaction;
+    final voter = AppUser(
+      id: vote.fromUser ?? '',
+      name: _firstText([vote.fromUserName, vote.fromUserUsername]),
+      email: '',
+      instagramId: vote.fromUserInstagramId ?? '',
+      snapchatId: vote.fromUserSnapchatId ?? '',
+      avatarUrl: vote.fromUserProfileImageUrl,
+      shareCode: vote.fromUserShareCode ?? '',
     );
-
-    Overlay.of(context, rootOverlay: true).insert(entry);
-    try {
-      await Future<void>.delayed(const Duration(milliseconds: 800));
-      final boundary =
-          boundaryKey.currentContext?.findRenderObject()
-              as RenderRepaintBoundary?;
-      if (boundary == null) throw StateError('Boundary not available');
-
-      final image = await boundary.toImage(pixelRatio: 1.0);
-      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-      if (byteData == null) throw StateError('Failed to convert to PNG');
-      return byteData.buffer.asUint8List();
-    } finally {
-      entry.remove();
-    }
-  }
-
-  Future<void> _shareMatch() async {
-    if (_isSharing) return;
-    setState(() => _isSharing = true);
-
-    try {
-      final interaction = widget.result.interaction;
-      final bytes = await _renderShareImage();
-      final tempDir = await getTemporaryDirectory();
-      final file =
-          await File(
-            '${tempDir.path}/hamme_match_${DateTime.now().millisecondsSinceEpoch}.png',
-          ).create();
-      await file.writeAsBytes(bytes);
-
-      final subject = switch (interaction.type) {
-        InteractionType.crush => "It's a crush match! 😍",
-        InteractionType.friend => 'We matched as friends! 🤝',
-        InteractionType.frenemy => 'Frenemy vibes only 😈',
-      };
-      await SharePlus.instance.share(
-        ShareParams(files: [XFile(file.path)], subject: subject),
-      );
-    } catch (error) {
-      if (mounted) {
-        AppSnackBar.show(
-          context,
-          'Failed to share: $error',
-          type: AppSnackBarType.error,
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _isSharing = false);
-    }
-  }
-
-  // Anonymous web-vote matches are the only ones with Sender hints; non-Pro
-  // users get the Pro page. Leave if the voter was reported or blocked there.
-  Future<void> _openSenderHints(MatchRecord match) async {
-    final removed = await openSenderHints(context, match);
-    if (removed && mounted) widget.onDismiss();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final interaction = widget.result.interaction;
     final match = widget.result.match;
-    final isAnonymous = match?.anonymous == true;
-    final otherName =
-        match?.matchedUser.name.trim().isNotEmpty == true
-            ? match!.matchedUser.name.trim()
-            : interaction.fromUserName?.trim().isNotEmpty == true
-            ? interaction.fromUserName!.trim()
-            : interaction.fromUserUsername?.trim().isNotEmpty == true
-            ? interaction.fromUserUsername!.trim()
-            : 'Someone';
-    final otherImageUrl =
-        isAnonymous
-            ? null
-            : match?.matchedUser.avatarUrl ??
-                interaction.fromUserProfileImageUrl;
-    final theme = MatchThemeConfig.fromType(interaction.type);
-
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: Container(
-        width: double.infinity,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: theme.bgGradient,
-          ),
-        ),
-        child: SafeArea(
-          child: Stack(
-            children: [
-              Align(
-                alignment: Alignment.center,
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(15.5, 74, 15.5, 74),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 329),
-                      child: Padding(
-                        padding: const EdgeInsets.only(bottom: 42),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Stack(
-                              clipBehavior: Clip.none,
-                              alignment: Alignment.topCenter,
-                              children: [
-                                Container(
-                                  margin: const EdgeInsets.only(top: 53),
-                                  height: 207,
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(48),
-                                    border: Border.all(
-                                      color: theme.solidBorder,
-                                      width: 8,
-                                    ),
-                                  ),
-                                  child: Container(
-                                    width: double.infinity,
-                                    padding: const EdgeInsets.fromLTRB(
-                                      16,
-                                      53,
-                                      16,
-                                      12,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.12,
-                                      ),
-                                      borderRadius: BorderRadius.circular(40),
-                                      border: Border.all(
-                                        color: Colors.white,
-                                        width: 8,
-                                      ),
-                                    ),
-                                    child: Column(
-                                      children: [
-                                        const SizedBox(
-                                          height: 44,
-                                          child: FittedBox(
-                                            fit: BoxFit.scaleDown,
-                                            child: Text(
-                                              'It’s a Match!',
-                                              style: TextStyle(
-                                                fontFamily: TFonts.nunito,
-                                                fontSize: 32,
-                                                fontWeight: FontWeight.w900,
-                                                color: Colors.white,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 12),
-                                        SizedBox(
-                                          height: 40,
-                                          child: FittedBox(
-                                            fit: BoxFit.scaleDown,
-                                            child: _MatchDescription(
-                                              otherName: otherName,
-                                              choiceText: theme.choiceText,
-                                              anonymous: isAnonymous,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                Positioned(
-                                  top: 0,
-                                  child: MatchAvatarPair(
-                                    currentUserImageUrl:
-                                        widget.currentUserImageUrl,
-                                    currentUserFallbackText: 'Y',
-                                    otherImageUrl: otherImageUrl,
-                                    otherFallbackText:
-                                        otherName.characters.first,
-                                    ringColor: theme.solidBorder,
-                                    avatarSize: 106,
-                                    centerSize: 38,
-                                    centerIcon: Image.asset(
-                                      theme.emojiAsset,
-                                      width: theme.emojiSizeInCircle(38),
-                                      height: theme.emojiSizeInCircle(38),
-                                    ),
-                                    plainOtherAvatar: isAnonymous,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            // Design l4nUs: an anonymous match offers only
-                            // Reveal (Sender hints), 40pt below the card.
-                            if (isAnonymous && match != null) ...[
-                              const SizedBox(height: 40),
-                              RevealButton(
-                                onPressed: () => _openSenderHints(match),
-                              ),
-                            ] else ...[
-                              const SizedBox(height: 55),
-                              if (!isAnonymous) ...[
-                                Center(
-                                  child: ConstrainedBox(
-                                    constraints: const BoxConstraints(
-                                      maxWidth: 300,
-                                    ),
-                                    child: _ActionButton(
-                                      height: 52,
-                                      onPressed:
-                                          _isSharing ? null : _shareMatch,
-                                      backgroundColor: const Color(0xFFF1F5F9),
-                                      foregroundColor: const Color(0xFF334155),
-                                      child:
-                                          _isSharing
-                                              ? const SizedBox(
-                                                width: 22,
-                                                height: 22,
-                                                child:
-                                                    CircularProgressIndicator(
-                                                      strokeWidth: 2.5,
-                                                      color: Color(0xFF30415A),
-                                                    ),
-                                              )
-                                              : const FittedBox(
-                                                fit: BoxFit.scaleDown,
-                                                child: Row(
-                                                  mainAxisAlignment:
-                                                      MainAxisAlignment.center,
-                                                  children: [
-                                                    Icon(
-                                                      Icons.ios_share,
-                                                      size: 24,
-                                                    ),
-                                                    SizedBox(width: 2),
-                                                    Text(
-                                                      'Share this match with friends',
-                                                      style: TextStyle(
-                                                        fontFamily:
-                                                            TFonts.nunito,
-                                                        fontSize: 16,
-                                                        fontWeight:
-                                                            FontWeight.w800,
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 16),
-                              ],
-                              Center(
-                                child: ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    maxWidth: 300,
-                                  ),
-                                  child: _ActionButton(
-                                    onPressed: widget.onDismiss,
-                                    backgroundColor: Colors.black,
-                                    foregroundColor: Colors.white,
-                                    child: const FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Text(
-                                        'Try Another Profile',
-                                        style: TextStyle(
-                                          fontFamily: TFonts.nunito,
-                                          fontSize: 18,
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              Positioned(
-                right: 24,
-                top: 20,
-                child: AppCloseCircleButton(onPressed: widget.onDismiss),
-              ),
-            ],
-          ),
-        ),
+    if (match == null) {
+      return MatchRecord(
+        id: 'local:${vote.id}',
+        type: vote.type,
+        matchedUser: voter,
+        createdAt: vote.createdAt,
+      );
+    }
+    if (match.anonymous) return match;
+    final user = match.matchedUser;
+    return match.copyWith(
+      matchedUser: user.copyWith(
+        name: _firstText([user.name, voter.name]),
+        avatarUrl: user.avatarUrl ?? voter.avatarUrl,
       ),
     );
   }
-}
 
-class _ActionButton extends StatelessWidget {
-  const _ActionButton({
-    required this.onPressed,
-    required this.backgroundColor,
-    required this.foregroundColor,
-    required this.child,
-    this.height = 56,
-  });
-
-  final VoidCallback? onPressed;
-  final Color backgroundColor;
-  final Color foregroundColor;
-  final Widget child;
-  final double height;
+  static String _firstText(List<String?> options) => options
+      .map((option) => option?.trim() ?? '')
+      .firstWhere((option) => option.isNotEmpty, orElse: () => '');
 
   @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      height: height,
-      child: ElevatedButton(
-        onPressed: onPressed,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: backgroundColor,
-          foregroundColor: foregroundColor,
-          disabledBackgroundColor: backgroundColor.withValues(alpha: 0.8),
-          disabledForegroundColor: foregroundColor,
-          elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-          ),
-        ),
-        child: child,
-      ),
-    );
-  }
-}
-
-class _MatchDescription extends StatelessWidget {
-  const _MatchDescription({
-    required this.otherName,
-    required this.choiceText,
-    required this.anonymous,
-  });
-
-  final String otherName;
-  final String choiceText;
-  final bool anonymous;
-
-  static const _style = TextStyle(
-    fontFamily: TFonts.nunito,
-    fontSize: 14,
-    fontWeight: FontWeight.w800,
-    color: Colors.white,
-    height: 1.4,
+  Widget build(BuildContext context) => MatchReplyScreen(
+    match: _match,
+    currentUserImageUrl: widget.currentUserImageUrl,
+    onDismiss: widget.onDismiss,
+    showSafetyActions: false,
   );
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        if (anonymous)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const AnimatedSpoiler(
-                width: 92,
-                height: 19,
-                particleColor: Colors.white,
-              ),
-              Text(' also chose $choiceText.', style: _style),
-            ],
-          )
-        else
-          Text(
-            '$otherName also chose $choiceText. You',
-            maxLines: 1,
-            style: _style,
-            textAlign: TextAlign.center,
-          ),
-        Text(
-          anonymous
-              ? 'You both want the same thing.'
-              : 'both want the same thing.',
-          textAlign: TextAlign.center,
-          style: _style,
-        ),
-      ],
-    );
-  }
 }
 
 /// Brings the two matching profiles together with a short entrance animation.

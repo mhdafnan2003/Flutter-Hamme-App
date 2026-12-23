@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:hamme_app/core/utils/social_launcher.dart';
 import 'package:hamme_app/core/widgets/animated_spoiler.dart';
 import 'package:hamme_app/core/widgets/app_close_circle_button.dart';
+import 'package:hamme_app/features/matches/presentation/widgets/match_reply_actions.dart';
 import 'package:hamme_app/features/play/presentation/widgets/match_success_overlay.dart'
     show MatchAvatarPair, MatchThemeConfig;
 import 'package:hamme_app/features/safety/domain/models/safety_target.dart';
@@ -10,12 +11,10 @@ import 'package:hamme_app/features/safety/presentation/widgets/safety_menu_butto
 import 'package:hamme_app/features/sender_hints/presentation/widgets/see_hints_button.dart';
 import 'package:hamme_app/models/match_record.dart';
 import 'package:hamme_app/utils/constants/fonts.dart';
-import 'package:hamme_app/utils/popups/app_snack_bar.dart';
 
-/// Details shown when a user opens an existing match from the Matches list.
-///
-/// This is intentionally separate from MatchSuccessOverlay: the latter is the
-/// one-time celebration shown immediately after a new match is created.
+/// A match with its Reply (known person) or "Who sent this" (anonymous voter)
+/// button. Opened from the Matches list, and used by MatchSuccessOverlay and
+/// PollMatchOverlay for a match that was just made.
 class MatchReplyScreen extends StatefulWidget {
   const MatchReplyScreen({
     super.key,
@@ -35,22 +34,10 @@ class MatchReplyScreen extends StatefulWidget {
 }
 
 class _MatchReplyScreenState extends State<MatchReplyScreen> {
-  SocialPlatform? _selectedPlatform;
   MatchRecord get match => widget.match;
   String? get currentUserImageUrl => widget.currentUserImageUrl;
 
   bool get _isAnonymous => match.anonymous;
-
-  SocialAccounts get _accounts =>
-      _isAnonymous ? SocialAccounts() : SocialAccounts.of(match.matchedUser);
-
-  SocialPlatform? get _platform {
-    final selected = _selectedPlatform;
-    if (selected != null && _accounts.has(selected)) return selected;
-    return _accounts.preferred;
-  }
-
-  bool get _isSnapchat => _platform == SocialPlatform.snapchat;
 
   void _dismiss() {
     if (widget.onDismiss != null) {
@@ -58,19 +45,6 @@ class _MatchReplyScreenState extends State<MatchReplyScreen> {
     } else {
       Navigator.of(context).pop();
     }
-  }
-
-  Future<void> _openSocial() async {
-    if (_isAnonymous) return;
-    final platform = _platform;
-    if (platform == null) {
-      AppSnackBar.show(
-        context,
-        'This match hasn’t added an Instagram or Snapchat handle yet.',
-      );
-      return;
-    }
-    await _accounts.open(platform);
   }
 
   Future<void> _openSafetyActions(BuildContext context) {
@@ -217,142 +191,11 @@ class _MatchReplyScreenState extends State<MatchReplyScreen> {
                               ),
                             ],
                           ),
-                          if (!_isAnonymous) ...[
-                            const SizedBox(height: 48),
-                            Container(
-                              key: const Key('match-social-pill'),
-                              width: 84,
-                              height: 38,
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.6),
-                                borderRadius: BorderRadius.circular(19),
-                              ),
-                              child: Stack(
-                                children: [
-                                  Positioned(
-                                    left: _isSnapchat ? 46 : 0,
-                                    child: Container(
-                                      width: 38,
-                                      height: 38,
-                                      decoration: BoxDecoration(
-                                        color: theme.socialPillColor,
-                                        shape: BoxShape.circle,
-                                      ),
-                                    ),
-                                  ),
-                                  Positioned(
-                                    left: 0,
-                                    top: 0,
-                                    child: Semantics(
-                                      label: 'Reply on Instagram',
-                                      selected: !_isSnapchat,
-                                      button: true,
-                                      child: GestureDetector(
-                                        behavior: HitTestBehavior.opaque,
-                                        onTap:
-                                            _accounts.has(
-                                                  SocialPlatform.instagram,
-                                                )
-                                                ? () => setState(
-                                                  () =>
-                                                      _selectedPlatform =
-                                                          SocialPlatform
-                                                              .instagram,
-                                                )
-                                                : null,
-                                        child: SizedBox(
-                                          width: 38,
-                                          height: 38,
-                                          child: Center(
-                                            child: Image.asset(
-                                              'assets/icons/insta-outline-white.png',
-                                              width: 20,
-                                              height: 20,
-                                              color: Colors.white,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  Positioned(
-                                    right: 0,
-                                    top: 0,
-                                    child: Semantics(
-                                      label: 'Reply on Snapchat',
-                                      selected: _isSnapchat,
-                                      button: true,
-                                      child: GestureDetector(
-                                        behavior: HitTestBehavior.opaque,
-                                        onTap:
-                                            _accounts.has(
-                                                  SocialPlatform.snapchat,
-                                                )
-                                                ? () => setState(
-                                                  () =>
-                                                      _selectedPlatform =
-                                                          SocialPlatform
-                                                              .snapchat,
-                                                )
-                                                : null,
-                                        child: SizedBox(
-                                          width: 38,
-                                          height: 38,
-                                          child: Center(
-                                            child: Image.asset(
-                                              'assets/icons/snap-fill.png',
-                                              width: 20,
-                                              height: 20,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
+                          if (!_isAnonymous)
+                            MatchReplyActions(
+                              accounts: SocialAccounts.of(user),
+                              switchColor: theme.socialPillColor,
                             ),
-                            const SizedBox(height: 16),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                              ),
-                              child: SizedBox(
-                                key: const Key('match-reply-button'),
-                                width: double.infinity,
-                                height: 62,
-                                child: ElevatedButton.icon(
-                                  onPressed: _openSocial,
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.black,
-                                    foregroundColor: Colors.white,
-                                    padding: EdgeInsets.zero,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(22),
-                                    ),
-                                    elevation: 0,
-                                  ),
-                                  icon: Image.asset(
-                                    _isSnapchat
-                                        ? 'assets/icons/snap-fill.png'
-                                        : 'assets/icons/insta-outline-white.png',
-                                    width: 24,
-                                    height: 24,
-                                    color: Colors.white,
-                                  ),
-                                  label: const Text(
-                                    'Reply',
-                                    style: TextStyle(
-                                      fontFamily: TFonts.nunito,
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.w800,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
                           if (_isAnonymous) ...[
                             // Design l4nUs: 40pt below the card's outer rim.
                             const SizedBox(height: 40),

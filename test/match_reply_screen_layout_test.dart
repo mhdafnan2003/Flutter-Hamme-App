@@ -1,14 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hamme_app/core/widgets/app_close_circle_button.dart';
+import 'package:hamme_app/models/interaction_type.dart';
 import 'package:hamme_app/models/match_record.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hamme_app/features/matches/presentation/screens/match_reply_screen.dart';
 import 'package:hamme_app/features/play/presentation/widgets/match_success_overlay.dart';
 
 import 'safety_test_fakes.dart';
+import 'social_launcher_fake.dart';
 
 void main() {
+  MatchRecord matchWithBothAccounts() {
+    final base = testNamedMatch('m1', userId: 'u1', name: 'Ava');
+    return base.copyWith(
+      matchedUser: base.matchedUser.copyWith(snapchatId: 'sam_snap'),
+    );
+  }
+
   Future<void> pumpReply(
     WidgetTester tester,
     Size size, {
@@ -50,7 +59,11 @@ void main() {
   testWidgets('places the match card, platform pill, and reply like Figma', (
     tester,
   ) async {
-    await pumpReply(tester, const Size(393, 852));
+    await pumpReply(
+      tester,
+      const Size(393, 852),
+      match: matchWithBothAccounts(),
+    );
 
     final avatars = tester.getRect(find.byType(MatchAvatarPair));
     final card = tester.getRect(find.byKey(const Key('match-reply-card')));
@@ -82,10 +95,10 @@ void main() {
     await pumpReply(tester, const Size(320, 640));
 
     expect(find.text('Reply'), findsOneWidget);
-    expect(find.byKey(const Key('match-social-pill')), findsOneWidget);
+    expect(find.byKey(const Key('match-social-pill')), findsNothing);
     expect(tester.takeException(), isNull);
   });
-  testWidgets('switches Reply platform only when a profile is available', (
+  testWidgets('switches the Reply platform when both accounts exist', (
     tester,
   ) async {
     final base = testNamedMatch('m1', userId: 'u1');
@@ -120,20 +133,87 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('does not select an unavailable social profile', (tester) async {
+  testWidgets('one account needs no switch and sits like Figma screen 8', (
+    tester,
+  ) async {
     await pumpReply(tester, const Size(393, 852));
+    expect(find.byKey(const Key('match-social-pill')), findsNothing);
+    final card = tester.getRect(find.byKey(const Key('match-reply-card')));
+    final button = tester.getRect(find.byKey(const Key('match-reply-button')));
+    // 40 px below the card's outer border.
+    expect(button.top - card.bottom, closeTo(48, 0.1));
+    expect(button.size, const Size(329, 62));
+  });
+
+  testWidgets('Reply opens the right account', (tester) async {
+    final opened = recordOpenedLinks(appInstalled: true);
+    final both = matchWithBothAccounts();
+    Future<void> reply() async {
+      await tester.tap(find.text('Reply'));
+      await tester.pump();
+    }
+
+    await pumpReply(tester, const Size(393, 852), match: both);
+    await reply();
     await tester.tap(find.bySemanticsLabel('Reply on Snapchat'));
     await tester.pump();
-    final icon = tester.widget<Image>(
-      find.descendant(
-        of: find.byType(ElevatedButton),
-        matching: find.byType(Image),
+    await reply();
+    await pumpReply(
+      tester,
+      const Size(393, 852),
+      match: both.copyWith(
+        matchedUser: both.matchedUser.copyWith(instagramId: ''),
       ),
     );
-    expect(
-      icon.image,
-      const AssetImage('assets/icons/insta-outline-white.png'),
+    await reply();
+    expect(opened, [
+      'instagram://user?username=sam',
+      'snapchat://add/sam_snap',
+      'snapchat://add/sam_snap',
+    ]);
+  });
+
+  testWidgets('Reply explains a match without any account', (tester) async {
+    final opened = recordOpenedLinks(appInstalled: true);
+    final base = testNamedMatch('m1', userId: 'u1');
+    await pumpReply(
+      tester,
+      const Size(393, 852),
+      match: base.copyWith(
+        matchedUser: base.matchedUser.copyWith(instagramId: ''),
+      ),
     );
+    await tester.tap(find.text('Reply'));
+    await tester.pump();
+    expect(
+      find.text('This match hasn’t added an Instagram or Snapchat handle yet.'),
+      findsOneWidget,
+    );
+    expect(opened, isEmpty);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('every match type is pink and names its own choice', (
+    tester,
+  ) async {
+    for (final (type, choice) in [
+      (InteractionType.crush, 'Crush'),
+      (InteractionType.friend, 'Friend'),
+      (InteractionType.frenemy, 'Frenemy'),
+    ]) {
+      final theme = MatchThemeConfig.fromType(type);
+      expect(theme.bgGradient, const [Color(0xFFCF59E7), Color(0xFFFF3C9E)]);
+      expect(theme.solidBorder, const Color(0xFFFF3C9E));
+      await pumpReply(
+        tester,
+        const Size(393, 852),
+        match: matchWithBothAccounts().copyWith(type: type),
+      );
+      expect(find.text('Ava also chose $choice.'), findsOneWidget);
+      expect(find.text('You both want the same thing.'), findsOneWidget);
+    }
   });
 
   testWidgets('keeps anonymous profiles hidden and offers no Reply', (

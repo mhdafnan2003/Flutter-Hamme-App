@@ -15,6 +15,7 @@ import 'package:hamme_app/features/matches/presentation/screens/match_reply_scre
 import 'package:hamme_app/models/match_record.dart';
 import 'package:hamme_app/features/play/presentation/widgets/match_success_overlay.dart';
 import 'package:hamme_app/features/shared/presentation/widgets/hamme_bottom_nav_bar.dart';
+import 'package:hamme_app/models/interaction_record.dart';
 import 'package:hamme_app/models/interaction_result.dart';
 import 'package:hamme_app/models/interaction_type.dart';
 import 'package:hamme_app/models/play_limit_status.dart';
@@ -25,6 +26,7 @@ import 'package:hamme_app/providers/play_limit_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'safety_test_fakes.dart';
+import 'social_launcher_fake.dart';
 
 class _UnrestrictedLimit extends PlayLimitStatusNotifier {
   @override
@@ -74,6 +76,7 @@ void main() {
     bool pro = false,
     _PendingRepository? repository,
     List<MatchRecord> matches = const [],
+    List<InteractionRecord>? votes,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -95,14 +98,15 @@ void main() {
             repository: FakeSafetyRepository(),
             matches: matches,
             votes:
-                queue
+                votes ??
+                (queue
                     ? [
                       testVote('v1', from: 'u1').copyWith(
                         fromUserName: 'Aneet padda',
                         fromUserUsername: 'anei.pey',
                       ),
                     ]
-                    : [],
+                    : []),
           ),
           playLimitStatusProvider.overrideWith(
             cooldown ? _CooldownLimit.new : _UnrestrictedLimit.new,
@@ -261,6 +265,38 @@ void main() {
     );
   }
 
+  testWidgets('a new match opens Snapchat and closing it shows the next card', (
+    tester,
+  ) async {
+    final opened = recordOpenedLinks(appInstalled: true);
+    await pumpScreen(
+      tester,
+      const PlayScreen(),
+      const Size(393, 852),
+      votes: [
+        testVote('v1', from: 'u1').copyWith(fromUserSnapchatId: 'ava_snap'),
+        testVote('v2', from: 'u2'),
+      ],
+    );
+    expect(find.text('Voter u1'), findsWidgets);
+    await tester.tap(find.text('Crush'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('Voter u1 also chose Crush.'), findsOneWidget);
+    await tester.tap(find.text('Reply'));
+    await tester.pump();
+    expect(opened, ['snapchat://add/ava_snap']);
+
+    await tester.tap(find.byType(AppCloseCircleButton));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('It’s a Match!'), findsNothing);
+    expect(find.text('Voter u2'), findsWidgets);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 3));
+  });
+
   for (final size in [const Size(360, 852), const Size(320, 480)]) {
     testWidgets('success content and close remain usable at $size', (
       tester,
@@ -288,8 +324,11 @@ void main() {
       expect(find.byType(AppCloseCircleButton).hitTestable(), findsOneWidget);
       await tester.tap(find.byType(AppCloseCircleButton));
       expect(dismissed, isTrue);
-      await tester.ensureVisible(find.text('Try Another Profile'));
-      expect(find.text('Try Another Profile').hitTestable(), findsOneWidget);
+      // Reply replaced both old buttons; the close button is the way on.
+      expect(find.text('Try Another Profile'), findsNothing);
+      expect(find.text('Share this match with friends'), findsNothing);
+      await tester.ensureVisible(find.text('Reply'));
+      expect(find.text('Reply').hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     });
