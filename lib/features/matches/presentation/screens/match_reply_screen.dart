@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hamme_app/core/utils/social_launcher.dart';
 import 'package:hamme_app/core/widgets/animated_spoiler.dart';
 import 'package:hamme_app/core/widgets/app_close_circle_button.dart';
 import 'package:hamme_app/features/play/presentation/widgets/match_success_overlay.dart'
@@ -10,7 +11,6 @@ import 'package:hamme_app/features/sender_hints/presentation/widgets/see_hints_b
 import 'package:hamme_app/models/match_record.dart';
 import 'package:hamme_app/utils/constants/fonts.dart';
 import 'package:hamme_app/utils/popups/app_snack_bar.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 /// Details shown when a user opens an existing match from the Matches list.
 ///
@@ -35,32 +35,22 @@ class MatchReplyScreen extends StatefulWidget {
 }
 
 class _MatchReplyScreenState extends State<MatchReplyScreen> {
-  bool? _selectedSnapchat;
+  SocialPlatform? _selectedPlatform;
   MatchRecord get match => widget.match;
   String? get currentUserImageUrl => widget.currentUserImageUrl;
 
   bool get _isAnonymous => match.anonymous;
 
-  bool _socialAvailable(bool snapchat) =>
-      !_isAnonymous &&
-      (snapchat ? match.matchedUser.snapchatId : match.matchedUser.instagramId)
-          .replaceAll('@', '')
-          .trim()
-          .isNotEmpty;
+  SocialAccounts get _accounts =>
+      _isAnonymous ? SocialAccounts() : SocialAccounts.of(match.matchedUser);
 
-  // Prefer the matched user's Instagram; fall back to Snapchat when that is
-  // the only handle they added.
-  bool get _isSnapchat {
-    final selected = _selectedSnapchat;
-    if (selected != null && _socialAvailable(selected)) return selected;
-    return !_socialAvailable(false) && _socialAvailable(true);
+  SocialPlatform? get _platform {
+    final selected = _selectedPlatform;
+    if (selected != null && _accounts.has(selected)) return selected;
+    return _accounts.preferred;
   }
 
-  String get _handle {
-    final user = match.matchedUser;
-    final value = _isSnapchat ? user.snapchatId : user.instagramId;
-    return value.replaceAll('@', '').trim();
-  }
+  bool get _isSnapchat => _platform == SocialPlatform.snapchat;
 
   void _dismiss() {
     if (widget.onDismiss != null) {
@@ -72,32 +62,15 @@ class _MatchReplyScreenState extends State<MatchReplyScreen> {
 
   Future<void> _openSocial() async {
     if (_isAnonymous) return;
-    if (_handle.isEmpty) {
+    final platform = _platform;
+    if (platform == null) {
       AppSnackBar.show(
         context,
         'This match hasn’t added an Instagram or Snapchat handle yet.',
       );
       return;
     }
-
-    final appUrl =
-        _isSnapchat
-            ? Uri.parse('snapchat://add/$_handle')
-            : Uri.parse('instagram://user?username=$_handle');
-    final webUrl =
-        _isSnapchat
-            ? Uri.parse('https://www.snapchat.com/add/$_handle')
-            : Uri.parse('https://www.instagram.com/$_handle/');
-
-    try {
-      if (await canLaunchUrl(appUrl)) {
-        await launchUrl(appUrl, mode: LaunchMode.externalApplication);
-      } else {
-        await launchUrl(webUrl, mode: LaunchMode.externalApplication);
-      }
-    } catch (error) {
-      debugPrint('Could not open social profile: $error');
-    }
+    await _accounts.open(platform);
   }
 
   Future<void> _openSafetyActions(BuildContext context) {
@@ -277,10 +250,14 @@ class _MatchReplyScreenState extends State<MatchReplyScreen> {
                                       child: GestureDetector(
                                         behavior: HitTestBehavior.opaque,
                                         onTap:
-                                            _socialAvailable(false)
+                                            _accounts.has(
+                                                  SocialPlatform.instagram,
+                                                )
                                                 ? () => setState(
                                                   () =>
-                                                      _selectedSnapchat = false,
+                                                      _selectedPlatform =
+                                                          SocialPlatform
+                                                              .instagram,
                                                 )
                                                 : null,
                                         child: SizedBox(
@@ -308,10 +285,14 @@ class _MatchReplyScreenState extends State<MatchReplyScreen> {
                                       child: GestureDetector(
                                         behavior: HitTestBehavior.opaque,
                                         onTap:
-                                            _socialAvailable(true)
+                                            _accounts.has(
+                                                  SocialPlatform.snapchat,
+                                                )
                                                 ? () => setState(
                                                   () =>
-                                                      _selectedSnapchat = true,
+                                                      _selectedPlatform =
+                                                          SocialPlatform
+                                                              .snapchat,
                                                 )
                                                 : null,
                                         child: SizedBox(

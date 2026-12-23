@@ -176,6 +176,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen>
                       '',
                   email: '',
                   instagramId: effectiveItem.fromUserInstagramId ?? '',
+                  snapchatId: effectiveItem.fromUserSnapchatId ?? '',
                   avatarUrl: effectiveItem.fromUserProfileImageUrl,
                   shareCode: effectiveItem.fromUserShareCode ?? '',
                 ),
