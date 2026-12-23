@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hamme_app/features/onboarding/presentation/screens/pro_screen.dart';
+import 'package:hamme_app/features/onboarding/presentation/widgets/went_pro_today.dart';
 import 'package:hamme_app/providers/billing_providers.dart';
 import 'package:hamme_app/providers/auth_providers.dart';
 import 'package:hamme_app/models/auth_session.dart';
@@ -201,4 +202,71 @@ void main() {
     expect(tester.getRect(find.text('Terms')).bottom, lessThanOrEqualTo(480));
     expect(tester.takeException(), isNull);
   });
+
+  String circleLetters(WidgetTester tester) =>
+      tester
+          .widgetList<Text>(
+            find.descendant(
+              of: find.byType(WentProToday),
+              matching: find.byType(Text),
+            ),
+          )
+          .map((text) => text.data!)
+          .where((text) => text.length == 1)
+          .join();
+
+  testWidgets('varies only the circle letters, once per opening', (
+    tester,
+  ) async {
+    final openings = <String>[];
+    for (var i = 0; i < 4; i++) {
+      await pumpProScreen(tester, size: const Size(393, 852));
+      expect(find.text('1000+ went PRO today'), findsOneWidget);
+      final letters = circleLetters(tester);
+      expect(letters.length, 5);
+      expect(letters.split('').toSet().length, 5);
+
+      // Nothing changes while the page stays open.
+      final page = tester.element(find.byType(ProScreen));
+      ProviderScope.containerOf(
+        page,
+      ).read(billingControllerProvider.notifier).dismissRestore();
+      page.markNeedsBuild();
+      await tester.pump(const Duration(seconds: 5));
+      expect(circleLetters(tester), letters);
+      openings.add(letters);
+      await tester.pumpWidget(const SizedBox());
+    }
+    for (var i = 1; i < openings.length; i++) {
+      expect(openings[i], isNot(openings[i - 1]));
+    }
+  });
+
+  for (final padding in const [
+    EdgeInsets.only(top: 20),
+    EdgeInsets.only(top: 24, bottom: 24),
+  ]) {
+    testWidgets('fits everything on a 320x568 phone with $padding', (
+      tester,
+    ) async {
+      await pumpProScreen(tester, size: const Size(320, 568), padding: padding);
+      final footerTop = tester.getRect(find.text('Restore')).top;
+      for (final text in [
+        find.text('1000+ went PRO today'),
+        find.text('Subscribe'),
+        find.text('Hamme Pro Weekly · Loading price…'),
+        find.textContaining('Auto-renews weekly until cancelled.'),
+      ]) {
+        expect(text.hitTestable(), findsOneWidget);
+        expect(tester.getRect(text).bottom, lessThanOrEqualTo(footerTop));
+      }
+      expect(find.byKey(const Key('pro-close')).hitTestable(), findsOneWidget);
+      expect(find.text('Restore').hitTestable(), findsOneWidget);
+      expect(
+        tester.getSize(find.byType(ElevatedButton)).height,
+        greaterThanOrEqualTo(48),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

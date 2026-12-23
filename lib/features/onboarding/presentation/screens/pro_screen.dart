@@ -18,6 +18,7 @@ import 'package:hamme_app/utils/constants/image_strings.dart';
 
 import '../widgets/footer_link.dart';
 import '../widgets/pro_feature.dart';
+import '../widgets/went_pro_today.dart';
 import 'package:hamme_app/utils/popups/app_snack_bar.dart';
 
 class ProScreen extends ConsumerStatefulWidget {
@@ -371,21 +372,56 @@ class _ProScreenState extends ConsumerState<ProScreen> {
                   child: LayoutBuilder(
                     builder: (context, constraints) {
                       const horizontalPadding = 28.0;
-                      const referenceGapTotal = 156.0;
+                      const referenceGapTotal =
+                          showWentProToday ? 166.0 : 156.0;
                       // Use a compact composition on shorter phones so the
                       // plan details and pinned legal actions fit together.
-                      final compact = constraints.maxHeight < 560;
-                      final titleHeight = compact ? 60.0 : 76.0;
-                      final featureCardHeight = compact ? 214.0 : 308.0;
-                      final featurePadding = compact ? 16.0 : 23.0;
+                      final compact = constraints.maxHeight < 608;
+                      // The smallest phones (320x568) must still show the
+                      // price and renewal text without scrolling.
+                      final tiny = constraints.maxHeight < 460;
+                      final titleHeight =
+                          tiny
+                              ? 44.0
+                              : compact
+                              ? 60.0
+                              : 76.0;
+                      final featureCardHeight =
+                          tiny
+                              ? 196.0
+                              : compact
+                              ? 214.0
+                              : 308.0;
+                      final featurePadding =
+                          tiny
+                              ? 9.0
+                              : compact
+                              ? 16.0
+                              : 23.0;
                       final featureRowHeight = compact ? 52.0 : 62.0;
-                      final featureGap = compact ? 12.0 : 38.0;
-                      final lastFeatureGap = compact ? 12.0 : 36.0;
-                      final ctaHeight = compact ? 56.0 : 62.0;
+                      final featureGap =
+                          tiny
+                              ? 10.0
+                              : compact
+                              ? 12.0
+                              : 38.0;
+                      final lastFeatureGap =
+                          tiny
+                              ? 10.0
+                              : compact
+                              ? 12.0
+                              : 36.0;
+                      final ctaHeight =
+                          tiny
+                              ? 48.0
+                              : compact
+                              ? 56.0
+                              : 62.0;
                       final billingHeight = 56.0;
                       final fixedContentHeight =
                           titleHeight +
                           featureCardHeight +
+                          (showWentProToday ? WentProToday.height : 0) +
                           ctaHeight +
                           billingHeight;
                       final footerHeight = 19.0 + footerBottomPadding;
@@ -482,7 +518,12 @@ class _ProScreenState extends ConsumerState<ProScreen> {
                                           ],
                                         ),
                                       ),
-                                      SizedBox(height: gap(40)),
+                                      if (showWentProToday) ...[
+                                        SizedBox(height: gap(36)),
+                                        const WentProToday(),
+                                        SizedBox(height: gap(14)),
+                                      ] else
+                                        SizedBox(height: gap(40)),
                                       SizedBox(
                                         height: ctaHeight,
                                         child: OverflowBox(
