@@ -207,17 +207,15 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('every match type is pink and names its own choice', (
-    tester,
-  ) async {
-    for (final (type, choice) in [
-      (InteractionType.crush, 'Crush'),
-      (InteractionType.friend, 'Friend'),
-      (InteractionType.frenemy, 'Frenemy'),
+  testWidgets('every match type has its own colors and choice', (tester) async {
+    for (final (type, choice, top, main) in [
+      (InteractionType.crush, 'Crush', 0xFFCF59E7, 0xFFFF3C9E),
+      (InteractionType.friend, 'Friend', 0xFF00D1FF, 0xFF0066FF),
+      (InteractionType.frenemy, 'Frenemy', 0xFFA5A5D7, 0xFF676798),
     ]) {
       final theme = MatchThemeConfig.fromType(type);
-      expect(theme.bgGradient, const [Color(0xFFCF59E7), Color(0xFFFF3C9E)]);
-      expect(theme.solidBorder, const Color(0xFFFF3C9E));
+      expect(theme.bgGradient, [Color(top), Color(main)]);
+      expect(theme.solidBorder, Color(main));
       await pumpReply(
         tester,
         const Size(393, 852),

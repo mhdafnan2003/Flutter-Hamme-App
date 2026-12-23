@@ -8,20 +8,14 @@ import 'package:hamme_app/models/interaction_type.dart';
 import 'package:hamme_app/models/match_record.dart';
 import 'package:hamme_app/utils/constants/fonts.dart';
 
-/// Look and wording of a match, per type.
+/// Colors and wording of a match, per type.
 class MatchThemeConfig {
   const MatchThemeConfig({
     required this.choiceText,
-    this.bgGradient = _pinkGradient,
-    this.solidBorder = _pink,
-    this.socialPillColor = _pinkPill,
+    required this.bgGradient,
+    required this.solidBorder,
+    required this.socialPillColor,
   });
-
-  // Every match type is pink, as in the design. To give Friend or Frenemy its
-  // own colors again, pass them in [fromType].
-  static const _pink = Color(0xFFFF3C9E);
-  static const _pinkGradient = [Color(0xFFCF59E7), _pink];
-  static const _pinkPill = Color(0xFFF589DE);
 
   final List<Color> bgGradient;
   final Color solidBorder;
@@ -40,9 +34,24 @@ class MatchThemeConfig {
       choiceText == 'Frenemy' ? circleSize * 2 / 3 : circleSize - 6;
 
   static MatchThemeConfig fromType(InteractionType type) => switch (type) {
-    InteractionType.crush => const MatchThemeConfig(choiceText: 'Crush'),
-    InteractionType.friend => const MatchThemeConfig(choiceText: 'Friend'),
-    InteractionType.frenemy => const MatchThemeConfig(choiceText: 'Frenemy'),
+    InteractionType.crush => const MatchThemeConfig(
+      choiceText: 'Crush',
+      bgGradient: [Color(0xFFCF59E7), Color(0xFFFF3C9E)],
+      solidBorder: Color(0xFFFF3C9E),
+      socialPillColor: Color(0xFFF589DE),
+    ),
+    InteractionType.friend => const MatchThemeConfig(
+      choiceText: 'Friend',
+      bgGradient: [Color(0xFF00D1FF), Color(0xFF0066FF)],
+      solidBorder: Color(0xFF0066FF),
+      socialPillColor: Color(0xFF8992F5),
+    ),
+    InteractionType.frenemy => const MatchThemeConfig(
+      choiceText: 'Frenemy',
+      bgGradient: [Color(0xFFA5A5D7), Color(0xFF676798)],
+      solidBorder: Color(0xFF676798),
+      socialPillColor: Color(0xFF89A7F5),
+    ),
   };
 }
 
