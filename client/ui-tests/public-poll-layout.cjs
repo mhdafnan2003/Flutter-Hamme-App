@@ -31,10 +31,12 @@ const screenshotDir = process.env.UI_SCREENSHOT_DIR;
       }
       if (width === 360 && height === 800) {
         const friend = await page.getByRole('button', { name: /Friend$/ }).boundingBox();
-        assert(Math.abs(friend.x - 50) < 1 && Math.abs(friend.y - 298) < 1);
+        assert(Math.abs(friend.x - 50) < 1 && Math.abs(friend.y - 267) < 1);
         assert.equal(friend.width, 260);
         assert.equal(await page.getByRole('button', { name: /Friend$/ }).evaluate(n => getComputedStyle(n).fontSize), '18px');
       }
+      // The vote page keeps only these two links in its footer row.
+      assert.deepEqual(await page.locator('footer nav a').allTextContents(), ['Terms', 'Privacy']);
       const screenshotName = `${width}x${height}${profileName === 'Sneha' ? '' : '-long-name'}`;
       if (screenshotDir) await page.screenshot({ path: `${screenshotDir}/question-${screenshotName}.png`, fullPage: true });
       await page.getByRole('button', { name: /Friend$/ }).click();

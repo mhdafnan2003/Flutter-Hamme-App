@@ -487,6 +487,7 @@ function ShareFlowApp() {
 
   const profileName = profile.name ?? 'User';
   const profileImage = optimizeProfileImage(profile.profileImageUrl) || fallbackProfileImage;
+  const isQuestion = !isSent && !alreadyVoted;
 
   return (
     <main
@@ -520,10 +521,10 @@ function ShareFlowApp() {
 
         <footer className="mt-auto flex flex-col items-center">
           <h1 className="m-0 leading-none">
-            <img src="/weblogohome.png" alt="Hamme" width={88} height={33} className="h-[33px] w-[88px] object-contain" />
+            <img src="/weblogohome.png" alt="Hamme" width={97} height={33} className="h-[33px] w-[97px] object-contain" />
           </h1>
           <p className="poll-tagline text-[12px] font-extrabold leading-[15px]">play games &amp; meet people</p>
-          <SiteLinks className="mt-6" />
+          <SiteLinks className="mt-6" legalOnly={isQuestion} />
           <a
             href={`mailto:${legal.supportEmail}?subject=${encodeURIComponent(`Report profile: ${shareCode}`)}`}
             className="mt-3 text-[11px] font-semibold text-white/55 underline underline-offset-2 transition hover:text-white"
@@ -635,16 +636,22 @@ function LegalFooter({ current }) {
   );
 }
 
-// Compact links for the poll page footer and its not-found state.
-function SiteLinks({ className = '' }) {
+// Compact links for the poll page footer and its not-found state. legalOnly
+// (the vote page) leaves out Guidelines and Support; Guidelines stays linked in
+// the terms sentence under the vote buttons.
+function SiteLinks({ className = '', legalOnly = false }) {
   return (
     <nav
       className={`flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[12px] font-bold text-white/70 ${className}`}
     >
       <a href="/terms-of-service" className="transition hover:text-white">Terms</a>
       <a href="/privacy-policy" className="transition hover:text-white">Privacy</a>
-      <a href="/community-guidelines" className="transition hover:text-white">Guidelines</a>
-      <a href="/support" className="transition hover:text-white">Support</a>
+      {legalOnly ? null : (
+        <>
+          <a href="/community-guidelines" className="transition hover:text-white">Guidelines</a>
+          <a href="/support" className="transition hover:text-white">Support</a>
+        </>
+      )}
     </nav>
   );
 }

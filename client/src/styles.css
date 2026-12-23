@@ -37,10 +37,12 @@ body {
 
 .poll-tagline {
   font-family: "Schibsted Grotesk", sans-serif;
+  letter-spacing: -0.05em;
+  color: rgb(255 255 255 / 80%);
 }
 
 .share-question-screen {
-  padding-top: clamp(24px, calc(81.2dvh - 517px), 132px);
+  padding-top: clamp(24px, calc(48dvh - 283px), 132px);
   padding-bottom: 32px;
 }
 
