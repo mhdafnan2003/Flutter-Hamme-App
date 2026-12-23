@@ -11,7 +11,6 @@ const reminderService = require('../services/reminderService');
 const ApiError = require('../utils/ApiError');
 const { normalizeInstagramLink } = require('../utils/instagramLink');
 const { hasValidAdminKey } = require('../middleware/adminMiddleware');
-const ApiError = require('../utils/ApiError');
 
 function whoLabel(user) {
   if (!user) return 'a user';
