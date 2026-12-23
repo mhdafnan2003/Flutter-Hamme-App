@@ -4,22 +4,27 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../models/match_record.dart';
 import '../../../../providers/billing_providers.dart';
+import '../../../../providers/onboarding_providers.dart';
 import '../../../../routes/route_paths.dart';
 import '../../../../utils/constants/fonts.dart';
+import 'who_is_this_dialog.dart';
 
-/// Opens Sender hints for an anonymous web-vote [match]: the Pro page for a
-/// non-Pro user, the hints screen otherwise. The backend checks Pro again.
+/// Opens Sender hints for an anonymous web-vote [match]. Someone without Pro
+/// sees the Pro page first: buying it there continues to the hints, backing out
+/// asks once more ([showWhoIsThisDialog]). The backend checks Pro again.
 ///
 /// Returns true when the user reported or blocked the voter from the hints
 /// screen, so the caller can leave a screen that shows the match.
 Future<bool> openSenderHints(BuildContext context, MatchRecord match) async {
-  final isPro = ProviderScope.containerOf(
-    context,
-    listen: false,
-  ).read(isProProvider);
-  if (!isPro) {
+  final container = ProviderScope.containerOf(context, listen: false);
+  while (!container.read(isProProvider)) {
     await context.push('/pro');
-    return false;
+    if (!context.mounted) return false;
+    if (container.read(isProProvider)) break;
+    final draft = await container.read(onboardingDraftProvider.future);
+    if (!context.mounted) return false;
+    final wantsToKnow = await showWhoIsThisDialog(context, name: draft.name);
+    if (!wantsToKnow || !context.mounted) return false;
   }
   final removed = await context.push<bool>(
     RoutePaths.senderHints,
