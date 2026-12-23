@@ -33,6 +33,7 @@ import '../../../safety/domain/models/safety_filter.dart';
 import '../../../safety/domain/models/safety_target.dart';
 import '../../../safety/presentation/widgets/safety_actions.dart';
 import '../../../safety/presentation/widgets/safety_menu_button.dart';
+import '../../../shared/presentation/widgets/get_new_reactions_button.dart';
 import '../../../shared/presentation/widgets/hamme_top_bar.dart';
 import '../widgets/play_empty_state.dart';
 import '../widgets/match_share_export_widget.dart';
@@ -2417,17 +2418,34 @@ class _CompletedQueueView extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: LayoutBuilder(
-        builder:
-            (context, constraints) => SingleChildScrollView(
-              clipBehavior: Clip.none,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: const Align(
-                  alignment: Alignment(0, -0.305),
-                  child: PlayEmptyState(),
-                ),
+        builder: (context, constraints) {
+          // The design leaves space below the button; short phones give that
+          // space to the card, and scroll when even that is not enough.
+          final bottomGap = (constraints.maxHeight - 580).clamp(12.0, 60.0);
+          return SingleChildScrollView(
+            clipBehavior: Clip.none,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: Stack(
+                alignment: const Alignment(0, 0.142),
+                children: [
+                  Padding(
+                    padding: EdgeInsets.only(
+                      bottom: GetNewReactionsButton.height + bottomGap + 16,
+                    ),
+                    child: const PlayEmptyState(),
+                  ),
+                  Positioned(
+                    left: 8,
+                    right: 8,
+                    bottom: bottomGap,
+                    child: const Center(child: GetNewReactionsButton()),
+                  ),
+                ],
               ),
             ),
+          );
+        },
       ),
     );
   }

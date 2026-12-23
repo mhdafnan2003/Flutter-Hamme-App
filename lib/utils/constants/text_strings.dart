@@ -106,4 +106,5 @@ class TTexts {
   static const String playEmptyTitle = "No one here yet 🥺";
   static const String playEmptySubtitle =
       "Share your link to get reactions \nin your inbox!";
+  static const String getNewReactions = "Get new reactions";
 }

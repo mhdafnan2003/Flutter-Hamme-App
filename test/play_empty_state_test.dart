@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hamme_app/features/play/presentation/screens/play_screen.dart';
+import 'package:hamme_app/features/shared/presentation/widgets/get_new_reactions_button.dart';
 import 'package:hamme_app/features/shared/presentation/widgets/hamme_bottom_nav_bar.dart';
 import 'package:hamme_app/models/auth_session.dart';
 import 'package:hamme_app/models/play_limit_status.dart';
@@ -92,6 +93,11 @@ void main() {
           .top,
       closeTo(486, 2),
     );
+    final button = tester.getRect(find.byType(GetNewReactionsButton));
+    expect(button.left, closeTo(28, 1));
+    expect(button.width, closeTo(337, 1));
+    expect(button.height, 68);
+    expect(button.center.dy, closeTo(675, 4));
     expect(tester.takeException(), isNull);
     final back = tester.getRect(find.byKey(const Key('play-empty-back-card')));
     final middle = tester.getRect(
@@ -136,6 +142,16 @@ void main() {
     final navTop = tester.getRect(find.byType(HammeBottomNavBar)).top;
     expect(card.bottom, lessThan(navTop));
     expect(find.text('No one here yet').hitTestable(), findsOneWidget);
+    final button = tester.getRect(find.byType(GetNewReactionsButton));
+    expect(button.bottom, lessThan(navTop));
+    expect(
+      tester
+          .getRect(
+            find.text('Share your link to get reactions \nin your inbox!'),
+          )
+          .bottom,
+      lessThan(button.top),
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -152,6 +168,17 @@ void main() {
       expect(card.width, lessThanOrEqualTo(345));
       expect(card.height / card.width, closeTo(186 / 345, 0.001));
       expect(card.center.dx, closeTo(size.width / 2, 0.001));
+      final button = find.byType(GetNewReactionsButton);
+      await tester.ensureVisible(button);
+      expect(button.hitTestable(), findsOneWidget);
+      expect(
+        tester
+            .getRect(
+              find.text('Share your link to get reactions \nin your inbox!'),
+            )
+            .bottom,
+        lessThanOrEqualTo(tester.getRect(button).top),
+      );
       expect(tester.takeException(), isNull);
     });
   }

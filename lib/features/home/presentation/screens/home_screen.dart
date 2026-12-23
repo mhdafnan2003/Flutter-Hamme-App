@@ -10,6 +10,7 @@ import 'package:hamme_app/utils/constants/text_strings.dart';
 
 import '../../../../core/widgets/gradient_button.dart';
 import '../../../shared/presentation/widgets/hamme_top_bar.dart';
+import '../../../shared/presentation/widgets/share_highlight.dart';
 import '../widgets/home_profile_card.dart';
 import '../widgets/home_step_card.dart';
 import 'package:hamme_app/utils/popups/app_snack_bar.dart';
@@ -126,18 +127,25 @@ class HomeScreen extends ConsumerWidget {
 
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 20),
-                          child: HomeStepCard(
-                            title: TTexts.homeStepTwoTitle,
-                            padding: const EdgeInsets.fromLTRB(28, 20, 28, 20),
-                            childSpacing: 14,
-                            child: SizedBox(
-                              width: double.infinity,
-                              child: GradientButton(
-                                label: TTexts.homeShareAction,
-                                fontSize: 20,
-                                // Always open the share intro so the user can
-                                // pick Snapchat or Instagram each time.
-                                onTap: () => context.push('/share'),
+                          child: ShareHighlightGlow(
+                            child: HomeStepCard(
+                              title: TTexts.homeStepTwoTitle,
+                              padding: const EdgeInsets.fromLTRB(
+                                28,
+                                20,
+                                28,
+                                20,
+                              ),
+                              childSpacing: 14,
+                              child: SizedBox(
+                                width: double.infinity,
+                                child: GradientButton(
+                                  label: TTexts.homeShareAction,
+                                  fontSize: 20,
+                                  // Always open the share intro so the user can
+                                  // pick Snapchat or Instagram each time.
+                                  onTap: () => context.push('/share'),
+                                ),
                               ),
                             ),
                           ),
