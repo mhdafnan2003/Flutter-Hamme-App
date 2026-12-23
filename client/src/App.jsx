@@ -35,10 +35,6 @@ const rateLimitedMessage = 'Too many votes right now. Please try again in a minu
 // The API allows 10 votes per minute per IP, so a retry within that window
 // can only fail again.
 const rateLimitPauseMs = 60 * 1000;
-// Shown under the vote buttons. Wording is pending the client's sign-off:
-// change it here only. {name} is the poll owner's name.
-const senderHintNotice =
-  'Your approximate location and device type may be shared with {name} as a hint.';
 
 // Chrome on Android hides the real phone model and Android version from its
 // user agent ("Android 10; K"). Ask for them once on load, through User-Agent
@@ -514,7 +510,6 @@ function ShareFlowApp() {
           <QuestionScreen
             onAnswer={handleAnswer}
             profileImage={profileImage}
-            profileName={profileName}
             submittingType={submittingType}
             submitError={submitError}
             voteBlocked={voteBlocked}
@@ -1644,7 +1639,7 @@ function CommunityGuidelinesPage() {
   );
 }
 
-function QuestionScreen({ onAnswer, profileImage, profileName, submittingType, submitError, voteBlocked, votingPaused }) {
+function QuestionScreen({ onAnswer, profileImage, submittingType, submitError, voteBlocked, votingPaused }) {
   const votingDisabled = !!submittingType || voteBlocked || votingPaused;
   return (
     <>
@@ -1701,21 +1696,9 @@ function QuestionScreen({ onAnswer, profileImage, profileName, submittingType, s
               {submitError}
             </p>
           ) : null}
-          <p className="mt-1 break-words text-[11px] font-semibold leading-[14px] text-white/80">
-            {senderHintNotice.replace('{name}', profileName)}
-          </p>
         </div>
 
       </div>
-      {/* App Review 1.2: anonymous voters must agree to the terms before posting. */}
-      <p className="mt-1 max-w-[320px] text-[11px] font-medium leading-[14px] text-white/75">
-        By voting, you agree to our{' '}
-        <a href="/terms-of-service" className="font-bold text-white underline underline-offset-2">Terms</a> and{' '}
-        <a href="/community-guidelines" className="font-bold text-white underline underline-offset-2">
-          Community Guidelines
-        </a>
-        . We have zero tolerance for objectionable content or abusive users.
-      </p>
     </>
   );
 }
