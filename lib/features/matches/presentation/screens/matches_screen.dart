@@ -11,6 +11,7 @@ import 'package:hamme_app/providers/interaction_providers.dart';
 import 'package:hamme_app/providers/onboarding_providers.dart';
 import 'package:hamme_app/utils/constants/colors.dart';
 import 'package:hamme_app/utils/constants/fonts.dart';
+import 'package:hamme_app/features/shared/presentation/widgets/get_new_reactions_button.dart';
 import 'package:hamme_app/features/shared/presentation/widgets/hamme_top_bar.dart';
 
 import 'match_reply_screen.dart';
@@ -51,6 +52,9 @@ class _MatchesScreenState extends ConsumerState<MatchesScreen> {
     final matches = ref.watch(visibleMatchesProvider);
     final currentUserImageUrl =
         ref.watch(onboardingDraftProvider).value?.profileImageUrl;
+    final isEmpty =
+        matches.hasValue &&
+        matches.requireValue.every((m) => _dismissedIds.contains(m.id));
 
     return PopScope(
       canPop: false,
@@ -140,35 +144,36 @@ class _MatchesScreenState extends ConsumerState<MatchesScreen> {
               ),
 
               // ── Footer ────────────────────────────────────────────────────
-              Padding(
-                padding: const EdgeInsets.only(bottom: 21, top: 10),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Image.asset(
-                          'assets/images/matches_police_light.png',
-                          width: 16,
-                          height: 16,
-                        ),
-                        const SizedBox(width: 4),
-                        const Text(
-                          'Matches vanish after 24 hours',
-                          style: TextStyle(
-                            fontFamily: TFonts.nunito,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFFB2B2B2),
+              if (!isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 21, top: 10),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Image.asset(
+                            'assets/images/matches_police_light.png',
+                            width: 16,
+                            height: 16,
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 4),
+                          const Text(
+                            'Matches vanish after 24 hours',
+                            style: TextStyle(
+                              fontFamily: TFonts.nunito,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFFB2B2B2),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
             ],
           ),
         ),
@@ -330,88 +335,131 @@ class _EmptyMatchesView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: ListView(
-        padding: EdgeInsets.zero,
-        children: [
-          const SizedBox(height: 97),
-          // Title row with emoji inline
-          SizedBox(
-            key: const Key('matches-empty-title'),
-            height: 38,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text(
-                    'No matches yet ',
-                    style: TextStyle(
-                      fontFamily: TFonts.nunito,
-                      fontSize: 28,
-                      fontWeight: FontWeight.w900,
-                      color: TColors.hammepinkcolor,
+    return Stack(
+      children: [
+        const Positioned.fill(child: _BlurredRows()),
+        // Positions are shares of the height, so they follow the phone size.
+        // When the text is too tall for that, the page scrolls.
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final height = constraints.maxHeight;
+            final buttonBottom = height * 0.23;
+            return SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: height,
+                  minWidth: constraints.maxWidth,
+                ),
+                child: Stack(
+                  alignment: Alignment.topCenter,
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        24,
+                        height * 0.248,
+                        24,
+                        buttonBottom + GetNewReactionsButton.height + 16,
+                      ),
+                      child: const _EmptyMatchesText(),
                     ),
-                  ),
-                  Image.asset(
-                    'assets/images/matches_pleading_face.png',
-                    width: 32,
-                    height: 32,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 24),
-          const SizedBox(
-            height: 38,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                'A match happens when someone\npicks the same option as you',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontFamily: TFonts.nunito,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.black,
+                    Positioned(
+                      left: 28,
+                      right: 28,
+                      bottom: buttonBottom,
+                      child: const Center(child: GetNewReactionsButton()),
+                    ),
+                  ],
                 ),
               ),
-            ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _EmptyMatchesText extends StatelessWidget {
+  const _EmptyMatchesText();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        FittedBox(
+          key: const Key('matches-empty-title'),
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'No matches yet ',
+                style: TextStyle(
+                  fontFamily: TFonts.nunito,
+                  fontSize: 28,
+                  height: 38 / 28,
+                  fontWeight: FontWeight.w900,
+                  color: TColors.hammepinkcolor,
+                ),
+              ),
+              Image.asset(
+                'assets/images/matches_pleading_face.png',
+                width: 32,
+                height: 32,
+              ),
+            ],
           ),
-          const SizedBox(height: 40),
-          const Text(
-            'Go play to find yours',
+        ),
+        const SizedBox(height: 24),
+        const FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            'A match happens when someone\npicks the same option as you',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontFamily: TFonts.nunito,
               fontSize: 14,
               fontWeight: FontWeight.w700,
-              color: Color(0xFF878787),
+              color: Colors.black,
             ),
           ),
-          const SizedBox(height: 32),
-          // Skeleton placeholder rows
-          ...List.generate(
-            5,
-            (index) => Padding(
-              padding: EdgeInsets.only(bottom: index == 4 ? 0 : 24),
-              child: Center(
-                child: Container(
-                  key: index == 0 ? const Key('matches-skeleton-first') : null,
-                  width: 297,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE8E8E8),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Grey rows behind the empty page: sharp at the top, softer lower down.
+class _BlurredRows extends StatelessWidget {
+  const _BlurredRows();
+
+  /// Edge blur of each row, in four steps. A blurred shadow of the row's shape
+  /// is much cheaper on old phones than blurring the page itself.
+  static const _blurPerRow = <double>[0, 0, 2, 2, 4, 4, 7, 7, 7];
+  static const _color = Color(0xFFEBEBEB);
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView.separated(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(24, 43, 24, 0),
+      itemCount: _blurPerRow.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 16),
+      itemBuilder:
+          (_, index) => Center(
+            child: Container(
+              key: Key('matches-skeleton-$index'),
+              width: 297,
+              height: 56,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(color: _color, blurRadius: _blurPerRow[index]),
+                ],
               ),
             ),
           ),
-        ],
-      ),
     );
   }
 }

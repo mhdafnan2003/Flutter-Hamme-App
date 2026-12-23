@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hamme_app/features/matches/presentation/screens/matches_screen.dart';
+import 'package:hamme_app/features/shared/presentation/widgets/get_new_reactions_button.dart';
 import 'package:hamme_app/models/match_record.dart';
 import 'package:hamme_app/providers/interaction_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -15,7 +17,13 @@ void main() {
     WidgetTester tester,
     Size size, {
     List<MatchRecord> matches = const [],
+    double textScale = 1,
   }) async {
+    await tester.runAsync(() async {
+      await (FontLoader('Nunito')..addFont(
+        rootBundle.load('assets/fonts/Nunito-VariableFont_wght.ttf'),
+      )).load();
+    });
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -32,6 +40,7 @@ void main() {
                 data: MediaQuery.of(context).copyWith(
                   padding: const EdgeInsets.only(top: 59, bottom: 34),
                   viewPadding: const EdgeInsets.only(top: 59, bottom: 34),
+                  textScaler: TextScaler.linear(textScale),
                 ),
                 child: child!,
               ),
@@ -42,20 +51,42 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('matches the empty title and skeleton positions', (tester) async {
+  testWidgets('places the empty page like the design', (tester) async {
     await pumpMatches(tester, const Size(393, 852));
 
-    expect(
-      tester.getRect(find.byKey(const Key('matches-empty-title'))).top,
-      closeTo(214, 2),
-    );
-    final skeleton = tester.getRect(
-      find.byKey(const Key('matches-skeleton-first')),
-    );
-    expect(skeleton.left, 48);
-    expect(skeleton.top, closeTo(405, 2));
-    expect(skeleton.size, const Size(297, 56));
+    final title = tester.getRect(find.byKey(const Key('matches-empty-title')));
+    expect(title.center.dy, closeTo(310, 3));
+    final first = tester.getRect(find.byKey(const Key('matches-skeleton-0')));
+    expect(first.left, 48);
+    expect(first.top, closeTo(160, 1));
+    expect(first.size, const Size(297, 56));
+    final last = tester.getRect(find.byKey(const Key('matches-skeleton-8')));
+    expect(last.top, closeTo(736, 2));
+    final button = tester.getRect(find.byType(GetNewReactionsButton));
+    expect(button.left, closeTo(28, 1));
+    expect(button.center.dy, closeTo(624, 4));
+
+    expect(find.text('Go play to find yours'), findsNothing);
+    expect(find.text('Matches vanish after 24 hours'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('blurs the empty rows more towards the bottom', (tester) async {
+    await pumpMatches(tester, const Size(393, 852));
+
+    final blurs = [
+      for (var i = 0; i < 9; i++)
+        (tester
+                    .widget<Container>(find.byKey(Key('matches-skeleton-$i')))
+                    .decoration!
+                as BoxDecoration)
+            .boxShadow!
+            .single
+            .blurRadius,
+    ];
+    expect(blurs.first, 0);
+    expect(blurs.toSet().length, inInclusiveRange(3, 4));
+    expect(blurs, [...blurs]..sort());
   });
 
   testWidgets('matches populated row geometry', (tester) async {
@@ -75,12 +106,52 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('keeps the empty state usable on a compact phone', (
+  for (final (size, textScale) in const [
+    (Size(320, 568), 1.0),
+    (Size(320, 568), 2.0),
+    (Size(393, 852), 2.0),
+    (Size(852, 393), 1.0),
+  ]) {
+    testWidgets('keeps the button reachable at $size, text x$textScale', (
+      tester,
+    ) async {
+      await pumpMatches(tester, size, textScale: textScale);
+
+      final button = find.byType(GetNewReactionsButton);
+      if (size.height > 500 && textScale == 1) {
+        expect(button.hitTestable(), findsOneWidget);
+      }
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      expect(button.hitTestable(), findsOneWidget);
+      expect(
+        tester
+            .getRect(
+              find.text(
+                'A match happens when someone\npicks the same option as you',
+              ),
+            )
+            .bottom,
+        lessThan(tester.getRect(button).top),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('shows the empty page after the last match is closed', (
     tester,
   ) async {
-    await pumpMatches(tester, const Size(320, 640));
+    await pumpMatches(
+      tester,
+      const Size(393, 852),
+      matches: [testNamedMatch('match-1', userId: 'user-1', name: 'Christina')],
+    );
+    expect(find.text('Matches vanish after 24 hours'), findsOneWidget);
+    expect(find.byType(GetNewReactionsButton), findsNothing);
 
-    expect(find.text('No matches yet '), findsOneWidget);
-    expect(tester.takeException(), isNull);
+    await tester.tap(find.byKey(const Key('match-close')));
+    await tester.pumpAndSettle();
+    expect(find.byType(GetNewReactionsButton), findsOneWidget);
+    expect(find.text('Matches vanish after 24 hours'), findsNothing);
   });
 }
