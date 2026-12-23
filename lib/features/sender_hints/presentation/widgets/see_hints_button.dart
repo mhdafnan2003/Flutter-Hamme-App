@@ -7,6 +7,7 @@ import '../../../../providers/billing_providers.dart';
 import '../../../../providers/onboarding_providers.dart';
 import '../../../../routes/route_paths.dart';
 import '../../../../utils/constants/fonts.dart';
+import '../../../shared/presentation/widgets/attention_effects.dart';
 import 'who_is_this_dialog.dart';
 
 /// Opens Sender hints for an anonymous web-vote [match]. Someone without Pro
@@ -49,46 +50,48 @@ class RevealButton extends StatelessWidget {
       button: true,
       label: label,
       excludeSemantics: true,
-      child: Container(
-        key: const Key('reveal-button'),
-        width: double.infinity,
-        height: 62,
-        decoration: const ShapeDecoration(
-          color: Colors.white,
-          shape: _shape,
-          shadows: [BoxShadow(color: Color(0x40000000), blurRadius: 3.5)],
-        ),
-        child: Material(
-          color: Colors.transparent,
-          shape: _shape,
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onPressed,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Center(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Image.asset(
-                        'assets/images/pro/eyes.png',
-                        width: 32,
-                        height: 32,
-                        filterQuality: FilterQuality.high,
-                      ),
-                      const SizedBox(width: 4),
-                      const Text(
-                        label,
-                        style: TextStyle(
-                          fontFamily: TFonts.nunito,
-                          fontSize: 24,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.black,
+      child: GrowShakeEffect(
+        child: Container(
+          key: const Key('reveal-button'),
+          width: double.infinity,
+          height: 62,
+          decoration: const ShapeDecoration(
+            color: Colors.white,
+            shape: _shape,
+            shadows: [BoxShadow(color: Color(0x40000000), blurRadius: 3.5)],
+          ),
+          child: Material(
+            color: Colors.transparent,
+            shape: _shape,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onPressed,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Image.asset(
+                          'assets/images/pro/eyes.png',
+                          width: 32,
+                          height: 32,
+                          filterQuality: FilterQuality.high,
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 4),
+                        const Text(
+                          label,
+                          style: TextStyle(
+                            fontFamily: TFonts.nunito,
+                            fontSize: 24,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.black,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

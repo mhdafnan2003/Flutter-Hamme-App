@@ -1568,7 +1568,8 @@ class _NotAMatchViewState extends ConsumerState<_NotAMatchView>
               const SizedBox(height: 20),
 
               // ── Rewind Button ──────────────────────────────────────────────
-              PulseEffect(
+              PopShimmerEffect(
+                borderRadius: BorderRadius.circular(24),
                 child: Container(
                   height: 78,
                   decoration: BoxDecoration(

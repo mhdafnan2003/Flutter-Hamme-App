@@ -14,6 +14,7 @@ import '../../../shared/presentation/widgets/share_highlight.dart';
 import '../widgets/home_profile_card.dart';
 import '../widgets/home_step_card.dart';
 import 'package:hamme_app/utils/popups/app_snack_bar.dart';
+import 'package:hamme_app/features/shared/presentation/widgets/attention_effects.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -139,12 +140,15 @@ class HomeScreen extends ConsumerWidget {
                               childSpacing: 14,
                               child: SizedBox(
                                 width: double.infinity,
-                                child: GradientButton(
-                                  label: TTexts.homeShareAction,
-                                  fontSize: 20,
-                                  // Always open the share intro so the user can
-                                  // pick Snapchat or Instagram each time.
-                                  onTap: () => context.push('/share'),
+                                child: PopShimmerEffect(
+                                  borderRadius: BorderRadius.circular(40),
+                                  child: GradientButton(
+                                    label: TTexts.homeShareAction,
+                                    fontSize: 20,
+                                    // Always open the share intro so the user can
+                                    // pick Snapchat or Instagram each time.
+                                    onTap: () => context.push('/share'),
+                                  ),
                                 ),
                               ),
                             ),

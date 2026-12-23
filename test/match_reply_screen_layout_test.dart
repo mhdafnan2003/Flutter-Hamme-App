@@ -9,6 +9,7 @@ import 'package:hamme_app/features/play/presentation/widgets/match_success_overl
 
 import 'safety_test_fakes.dart';
 import 'social_launcher_fake.dart';
+import 'still_motion.dart';
 
 void main() {
   MatchRecord matchWithBothAccounts() {
@@ -30,6 +31,7 @@ void main() {
       )).load();
     });
     tester.view.devicePixelRatio = 1;
+    useStillMotion(tester);
     tester.view.physicalSize = size;
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);

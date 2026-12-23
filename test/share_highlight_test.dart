@@ -85,6 +85,14 @@ void main() {
     return router;
   }
 
+  /// The button's own loop never ends, so wait a fixed time instead: longer
+  /// than a page change and the whole glow.
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+  }
+
   Future<void> tapButton(WidgetTester tester) async {
     await tester.tap(find.byType(GetNewReactionsButton));
     // Tab change, first frame of the Share tab, then half of the glow.
@@ -107,19 +115,19 @@ void main() {
 
     // A normal tab change later does not start it again.
     router.go('/play');
-    await tester.pumpAndSettle();
+    await settle(tester);
     router.go('/home');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(_glowing(tester), isFalse);
-    await tester.pumpAndSettle();
+    await settle(tester);
 
     // Another tap on the button does.
     router.go('/play');
-    await tester.pumpAndSettle();
+    await settle(tester);
     await tapButton(tester);
     expect(_glowing(tester), isTrue);
-    await tester.pumpAndSettle();
+    await settle(tester);
   });
 
   testWidgets('leaves a page that was pushed on top of the tabs', (
@@ -127,10 +135,10 @@ void main() {
   ) async {
     final router = await pumpApp(tester);
     router.push('/matches');
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.text('Matches'), findsOneWidget);
     await tapButton(tester);
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.text('Matches'), findsNothing);
     expect(find.text('Share card').hitTestable(), findsOneWidget);
     expect(router.canPop(), isFalse);

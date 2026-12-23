@@ -10,6 +10,7 @@ import 'package:hamme_app/providers/interaction_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'safety_test_fakes.dart';
+import 'still_motion.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -27,6 +28,7 @@ void main() {
       )).load();
     });
     tester.view.devicePixelRatio = 1;
+    useStillMotion(tester);
     tester.view.physicalSize = size;
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);

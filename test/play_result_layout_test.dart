@@ -195,7 +195,7 @@ void main() {
       await tester.pump();
       expect(find.text('Not a Match!'), findsOneWidget);
       expect(find.byType(BounceEffect), findsOneWidget);
-      expect(find.byType(PulseEffect), findsOneWidget);
+      expect(find.byType(PopShimmerEffect), findsOneWidget);
       await tester.tap(find.text('Rewind'));
       await tester.pump();
       expect(find.text('Not a Match!'), findsNothing);

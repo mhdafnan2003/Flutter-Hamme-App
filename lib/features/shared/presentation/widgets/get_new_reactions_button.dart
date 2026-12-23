@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hamme_app/core/widgets/emoji_image.dart';
+import 'package:hamme_app/features/shared/presentation/widgets/attention_effects.dart';
 import 'package:hamme_app/features/shared/presentation/widgets/share_highlight.dart';
 import 'package:hamme_app/utils/constants/fonts.dart';
 import 'package:hamme_app/utils/constants/text_strings.dart';
@@ -34,37 +35,39 @@ class GetNewReactionsButton extends ConsumerWidget {
       onTap: openShare,
       child: GestureDetector(
         onTap: openShare,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: maxWidth),
-          child: Container(
-            height: height,
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            decoration: BoxDecoration(
-              color: _fill,
-              borderRadius: BorderRadius.circular(height / 2),
-              border: Border.all(color: _border, width: 3),
-              boxShadow: const [
-                BoxShadow(color: _bottomShade, offset: Offset(0, 2)),
-              ],
-            ),
-            child: const Center(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    EmojiImage(emoji: '👈', size: 28),
-                    SizedBox(width: 6),
-                    Text(
-                      TTexts.getNewReactions,
-                      style: TextStyle(
-                        fontFamily: TFonts.nunito,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 17,
-                        color: Colors.white,
+        child: PopEffect(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: maxWidth),
+            child: Container(
+              height: height,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              decoration: BoxDecoration(
+                color: _fill,
+                borderRadius: BorderRadius.circular(height / 2),
+                border: Border.all(color: _border, width: 3),
+                boxShadow: const [
+                  BoxShadow(color: _bottomShade, offset: Offset(0, 2)),
+                ],
+              ),
+              child: const Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      EmojiImage(emoji: '👈', size: 28),
+                      SizedBox(width: 6),
+                      Text(
+                        TTexts.getNewReactions,
+                        style: TextStyle(
+                          fontFamily: TFonts.nunito,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 17,
+                          color: Colors.white,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

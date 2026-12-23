@@ -11,6 +11,7 @@ import 'package:hamme_app/utils/constants/image_strings.dart';
 import 'package:hamme_app/utils/constants/text_strings.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'still_motion.dart';
 
 class _SignedOutAuthController extends AuthController {
   @override
@@ -32,6 +33,7 @@ void main() {
       )).load();
     });
     tester.view.devicePixelRatio = 1;
+    useStillMotion(tester);
     tester.view.physicalSize = size;
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);

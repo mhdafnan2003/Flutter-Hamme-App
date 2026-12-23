@@ -106,6 +106,7 @@ void main() {
             theme: TAppTheme.lightTheme,
             home: MediaQuery(
               data: MediaQueryData(
+                disableAnimations: true,
                 size: size,
                 padding:
                     withNav

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,7 +37,13 @@ void main() {
 
   final effects = <String, Widget Function(Widget)>{
     'bounce': (child) => BounceEffect(child: child),
-    'pulse': (child) => PulseEffect(child: child),
+    'pop': (child) => PopEffect(child: child),
+    'grow and shake': (child) => GrowShakeEffect(child: child),
+    'pop and light':
+        (child) => PopShimmerEffect(
+          borderRadius: BorderRadius.circular(25),
+          child: child,
+        ),
     'shimmer':
         (child) => ShimmerEffect(
           borderRadius: BorderRadius.circular(25),
@@ -55,14 +63,53 @@ void main() {
     expect(tester.getTopLeft(find.byKey(box)).dy, closeTo(rest, 0.1));
   });
 
-  testWidgets('the button grows to 1.04 and comes back', (tester) async {
-    await pump(tester, PulseEffect(child: button(() {})));
+  testWidgets('the button pops to 1.05 and comes back', (tester) async {
+    await pump(tester, PopEffect(child: button(() {})));
     double width() => tester.getRect(find.byKey(box)).width;
     expect(width(), closeTo(200, 0.1));
-    await tester.pump(AttentionEffects.pulseTime ~/ 2);
-    expect(width(), closeTo(200 * AttentionEffects.pulseScale, 0.1));
-    await tester.pump(AttentionEffects.pulseTime ~/ 2);
+    await tester.pump(const Duration(milliseconds: 330));
+    expect(width(), closeTo(200 * 0.986, 0.1));
+    await tester.pump(const Duration(milliseconds: 160));
+    expect(width(), closeTo(200 * 1.05, 0.1));
+    await tester.pump(const Duration(milliseconds: 600));
     expect(width(), closeTo(200, 0.1));
+  });
+
+  testWidgets('"Who sent this" grows by 10%, shakes twice and rests', (
+    tester,
+  ) async {
+    await pump(tester, GrowShakeEffect(child: button(() {})));
+    // Length and tilt of the button's top edge.
+    (double, double) edge() {
+      final line =
+          tester.getTopRight(find.byKey(box)) -
+          tester.getTopLeft(find.byKey(box));
+      return (line.distance, line.direction * 180 / math.pi);
+    }
+
+    var now = 0;
+    for (final (at, width, tilt) in [
+      (0, 200.0, 0.0),
+      (450, 220.0, -2.0),
+      (570, 220.0, 2.0),
+      (700, 220.0, -2.0),
+      (830, 220.0, 2.0),
+      (1400, 200.0, 0.0),
+      (1990, 200.0, 0.0),
+    ]) {
+      await tester.pump(Duration(milliseconds: at - now));
+      now = at;
+      expect(edge().$1, closeTo(width, 0.1), reason: 'width at $at ms');
+      expect(edge().$2, closeTo(tilt, 0.05), reason: 'tilt at $at ms');
+    }
+  });
+
+  testWidgets('stands still with Reduce Motion on an iPhone', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(reduceMotion: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await pump(tester, GrowShakeEffect(child: button(() {})));
+    expect(SchedulerBinding.instance.transientCallbackCount, 0);
   });
 
   testWidgets('the light crosses the button only during its sweep', (
@@ -154,7 +201,7 @@ void main() {
       ),
     );
     expect(find.byType(BounceEffect), findsOneWidget);
-    expect(find.byType(PulseEffect), findsOneWidget);
+    expect(find.byType(PopShimmerEffect), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 }

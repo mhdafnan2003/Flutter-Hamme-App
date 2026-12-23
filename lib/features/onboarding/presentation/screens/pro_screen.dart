@@ -535,7 +535,7 @@ class _ProScreenState extends ConsumerState<ProScreen> {
                                           child: SizedBox(
                                             width: ctaWidth,
                                             height: ctaHeight,
-                                            child: ShimmerEffect(
+                                            child: PopShimmerEffect(
                                               enabled: !ctaBusy,
                                               borderRadius:
                                                   BorderRadius.circular(33),

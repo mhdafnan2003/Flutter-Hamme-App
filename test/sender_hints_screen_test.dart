@@ -13,6 +13,7 @@ import 'package:hamme_app/routes/route_paths.dart';
 
 import 'osm_test_tiles.dart';
 import 'safety_test_fakes.dart';
+import 'still_motion.dart';
 
 void main() {
   final match = testAnonymousMatch('65f1c0ffee00000000000001');
@@ -28,6 +29,7 @@ void main() {
       )).load();
     });
     tester.view.devicePixelRatio = 1;
+    useStillMotion(tester);
     tester.view.physicalSize = const Size(393, 1070);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);

@@ -179,7 +179,8 @@ class _PlayCooldownViewState extends State<PlayCooldownView> {
                 const SizedBox(height: 24),
                 const _OrDivider(),
                 const SizedBox(height: 24),
-                PulseEffect(
+                PopShimmerEffect(
+                  borderRadius: BorderRadius.circular(24),
                   child: _PlayNowButton(onPressed: () => context.push('/pro')),
                 ),
                 const SizedBox(height: 24),
