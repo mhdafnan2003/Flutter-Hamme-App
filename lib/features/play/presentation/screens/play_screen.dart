@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hamme_app/core/utils/app_exception.dart';
+import 'package:hamme_app/core/utils/social_launcher.dart';
 import 'package:hamme_app/core/widgets/app_close_circle_button.dart';
 import 'package:hamme_app/core/widgets/animated_spoiler.dart';
 import 'package:hamme_app/core/widgets/emoji_image.dart';
@@ -1915,6 +1916,12 @@ class _PlayAvatar extends StatelessWidget {
 // Play queue — main card view
 // ─────────────────────────────────────────────────────────────────────────────
 
+/// Covers an anonymous voter's photo and name on the play card.
+const _anonymousPhotoColor = Color(0xFFE3E8EF);
+const _anonymousSilhouetteColor = Color(0xFFB4BECB);
+const _anonymousPhotoBlur = 5.0;
+const _anonymousNameColor = Colors.white;
+
 class _PlayQueue extends StatelessWidget {
   const _PlayQueue({
     required this.item,
@@ -1939,8 +1946,12 @@ class _PlayQueue extends StatelessWidget {
             ? item.fromUserUsername!.trim()
             : 'Someone');
 
-    // Determine which social icon to show
-    final socialIcon = _socialIcon(item);
+    // Tapping the photo opens this account; never for an anonymous voter.
+    final accounts = SocialAccounts(
+      instagram: isAnonymous ? null : item.fromUserInstagramId,
+      snapchat: isAnonymous ? null : item.fromUserSnapchatId,
+    );
+    final platform = accounts.preferred;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -2123,7 +2134,8 @@ class _PlayQueue extends StatelessWidget {
                                                   ? AnimatedSpoiler(
                                                     width: 128,
                                                     height: 27,
-                                                    particleColor: Colors.white,
+                                                    particleColor:
+                                                        _anonymousNameColor,
                                                   )
                                                   : Column(
                                                     mainAxisSize:
@@ -2196,10 +2208,24 @@ class _PlayQueue extends StatelessWidget {
                       // Floating avatar
                       Positioned(
                         top: avatarTop,
-                        child: Stack(
-                          alignment: Alignment.bottomRight,
-                          children: [
-                            Container(
+                        child: Semantics(
+                          button: platform != null,
+                          label:
+                              platform == null
+                                  ? null
+                                  : "Open $name's ${platform.label}",
+                          excludeSemantics: platform != null,
+                          onTap:
+                              platform == null
+                                  ? null
+                                  : () => accounts.open(platform),
+                          child: GestureDetector(
+                            onTap:
+                                platform == null
+                                    ? null
+                                    : () => accounts.open(platform),
+                            child: Container(
+                              key: const Key('play-queue-avatar'),
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 boxShadow: [
@@ -2214,21 +2240,20 @@ class _PlayQueue extends StatelessWidget {
                                   isAnonymous
                                       ? ImageFiltered(
                                         imageFilter: ui.ImageFilter.blur(
-                                          sigmaX: 3,
-                                          sigmaY: 3,
+                                          sigmaX: _anonymousPhotoBlur,
+                                          sigmaY: _anonymousPhotoBlur,
                                         ),
                                         child: const CircleAvatar(
                                           radius: avatarRadius,
-                                          backgroundColor: Color(0xFFD7D7D7),
+                                          backgroundColor: _anonymousPhotoColor,
                                           child: Icon(
                                             CupertinoIcons.person_fill,
-                                            color: Color(0xFFAAAAAA),
+                                            color: _anonymousSilhouetteColor,
                                             size: 58,
                                           ),
                                         ),
                                       )
                                       : CircleAvatar(
-                                        key: const Key('play-queue-avatar'),
                                         radius: avatarRadius,
                                         backgroundColor: const Color(
                                           0xFFAEE5F2,
@@ -2253,23 +2278,7 @@ class _PlayQueue extends StatelessWidget {
                                                 : null,
                                       ),
                             ),
-                            if (!isAnonymous && socialIcon != null)
-                              Positioned(
-                                right: -4,
-                                bottom: -4,
-                                child: SizedBox(
-                                  width: 38,
-                                  height: 38,
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(4.0),
-                                    child: Image.asset(
-                                      socialIcon,
-                                      fit: BoxFit.contain,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
+                          ),
                         ),
                       ),
                     ],
@@ -2307,14 +2316,6 @@ class _PlayQueue extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  String? _socialIcon(InteractionRecord item) {
-    final insta = item.fromUserInstagramId ?? '';
-    final snap = item.fromUserSnapchatId ?? '';
-    if (insta.isNotEmpty) return TImages.instagramIcon;
-    if (snap.isNotEmpty) return TImages.snapchatIcon;
-    return null;
   }
 }
 

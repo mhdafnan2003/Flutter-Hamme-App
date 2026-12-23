@@ -265,6 +265,70 @@ void main() {
     );
   }
 
+  for (final (name, vote, link, label) in [
+    (
+      'Instagram when both are there',
+      testVote('v1', from: 'u1').copyWith(
+        fromUserInstagramId: 'ava.insta',
+        fromUserSnapchatId: 'ava_snap',
+      ),
+      'instagram://user?username=ava.insta',
+      "Open Voter u1's Instagram",
+    ),
+    (
+      'Snapchat when it is the only one',
+      testVote('v1', from: 'u1').copyWith(fromUserSnapchatId: 'ava_snap'),
+      'snapchat://add/ava_snap',
+      "Open Voter u1's Snapchat",
+    ),
+    ('nothing without an account', testVote('v1', from: 'u1'), null, null),
+    (
+      'nothing for an anonymous voter',
+      testVote('v1', anonymous: true).copyWith(
+        fromUserInstagramId: 'ava.insta',
+        fromUserSnapchatId: 'ava_snap',
+      ),
+      null,
+      null,
+    ),
+  ]) {
+    testWidgets('tapping the photo opens $name', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final opened = recordOpenedLinks(appInstalled: true);
+      await pumpScreen(
+        tester,
+        const PlayScreen(),
+        const Size(393, 852),
+        votes: [vote],
+      );
+      final photo = find.byKey(const Key('play-queue-avatar'));
+      if (label == null) {
+        expect(find.bySemanticsLabel(RegExp('^Open ')), findsNothing);
+      } else {
+        expect(
+          tester.getSemantics(find.bySemanticsLabel(label)),
+          isSemantics(label: label, isButton: true, hasTapAction: true),
+        );
+      }
+      // The whole round photo reacts, also near its edge.
+      for (final spot in [
+        tester.getCenter(photo),
+        tester.getRect(photo).centerRight - const Offset(4, 0),
+      ]) {
+        opened.clear();
+        await tester.tapAt(spot);
+        await tester.pump();
+        expect(opened, [if (link != null) link]);
+      }
+      expect(find.text('Friend'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      semantics.dispose();
+      if (vote.metadata != null) await screenshot(tester, 'queue-anonymous');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 3));
+    });
+  }
+
   testWidgets('a new match opens Snapchat and closing it shows the next card', (
     tester,
   ) async {
