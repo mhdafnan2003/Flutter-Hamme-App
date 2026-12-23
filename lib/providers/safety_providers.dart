@@ -57,10 +57,9 @@ class SafetyController extends Notifier<void> {
     if (interactionId == null) {
       throw ArgumentError.value(target, 'target', 'Only votes can be hidden');
     }
-    await _removeOptimistically(
-      [() => _filter.hideInteraction(interactionId)],
-      () => _repository.hideInteraction(interactionId),
-    );
+    await _removeOptimistically([
+      () => _filter.hideInteraction(interactionId),
+    ], () => _repository.hideInteraction(interactionId));
   }
 
   /// Reports a vote (through the vote, so anonymous votes work too) or a named
@@ -125,7 +124,10 @@ class SafetyController extends Notifier<void> {
   /// Blocks the sender. A named person is blocked through their profile. An
   /// anonymous voter can only be blocked through the vote they sent, which
   /// hides that vote too (no report is filed).
-  Future<void> block(SafetyTarget target) async {
+  ///
+  /// Returns whether the server really blocked them: an old anonymous vote can
+  /// have nobody left to block.
+  Future<bool> block(SafetyTarget target) async {
     final userId = target.userId;
     final interactionId = target.interactionId;
     if (userId != null) {
@@ -134,8 +136,9 @@ class SafetyController extends Notifier<void> {
         () => _repository.blockUser(userId),
         refreshBlockedUsers: true,
       );
+      return true;
     } else if (interactionId != null) {
-      await _removeOptimistically(
+      return _removeOptimistically(
         [() => _filter.hideInteraction(interactionId)],
         () => _repository.blockInteractionSender(interactionId),
         // Blocking an anonymous voter also hides their other votes, which

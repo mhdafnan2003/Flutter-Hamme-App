@@ -331,6 +331,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen>
     return showSafetyActions(
       context,
       SafetyTarget.vote(item),
+      offerHide: false,
       onRemoved: () {
         if (!mounted) return;
         setState(() {

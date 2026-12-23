@@ -77,8 +77,14 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('hiding a Play card shows the next vote before the server '
-      'answers', (tester) async {
+  Future<void> tap(WidgetTester tester, Finder target) async {
+    await tester.tap(target);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+  }
+
+  testWidgets('blocking from a Play card shows the next vote before the '
+      'server answers, and a popup after it', (tester) async {
     final repository = FakeSafetyRepository()..gate = Completer<void>();
     await pumpScreen(
       tester,
@@ -87,34 +93,156 @@ void main() {
       votes: [testVote('a1', anonymous: true), testVote('v2', from: 'u2')],
     );
 
-    await tester.tap(find.byTooltip(anonymousCardControl));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Hide this vote'), findsOneWidget);
-    expect(find.text('Report…'), findsOneWidget);
-    expect(find.text('Block…'), findsOneWidget);
+    await tap(tester, find.byTooltip(anonymousCardControl));
+    expect(find.text('Report user'), findsOneWidget);
+    expect(find.text('Block user'), findsOneWidget);
     expect(find.text('Cancel'), findsOneWidget);
+    // Hiding stays in the Inbox.
+    expect(find.text('Hide this vote'), findsNothing);
 
-    await tester.tap(find.text('Hide this vote'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
+    await tap(tester, find.text('Block user'));
+    expect(
+      find.text('Are you sure you want to block this user?'),
+      findsOneWidget,
+    );
+    await tap(tester, find.text('Yes'));
 
-    expect(repository.calls, ['hide:a1']);
+    expect(repository.calls, ['blockInteractionSender:a1']);
     expect(find.byTooltip(anonymousCardControl), findsNothing);
     expect(find.byTooltip('Report or block Voter u2'), findsOneWidget);
+    expect(find.text('This user has been blocked'), findsNothing);
 
     repository.gate!.complete();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Vote hidden.'), findsOneWidget);
+    expect(find.text('This user has been blocked'), findsOneWidget);
+    await tap(tester, find.text('Back'));
+    expect(find.text('This user has been blocked'), findsNothing);
     await finish(tester);
   });
+
+  testWidgets('Cancel blocks nobody', (tester) async {
+    final repository = FakeSafetyRepository();
+    await pumpScreen(
+      tester,
+      const PlayScreen(),
+      repository: repository,
+      votes: [testVote('v2', from: 'u2')],
+    );
+    await tap(tester, find.byTooltip('Report or block Voter u2'));
+    await tap(tester, find.text('Block user'));
+    await tap(tester, find.text('Cancel'));
+    expect(repository.calls, isEmpty);
+    expect(find.byTooltip('Report or block Voter u2'), findsOneWidget);
+    await finish(tester);
+  });
+
+  testWidgets('a failed block brings the card back and can be retried', (
+    tester,
+  ) async {
+    final repository =
+        FakeSafetyRepository()..error = const AppException('No connection');
+    await pumpScreen(
+      tester,
+      const PlayScreen(),
+      repository: repository,
+      votes: [testVote('v2', from: 'u2')],
+    );
+    await tap(tester, find.byTooltip('Report or block Voter u2'));
+    await tap(tester, find.text('Block user'));
+    await tap(tester, find.text('Yes'));
+    expect(find.text('No connection'), findsOneWidget);
+    expect(find.textContaining('has been blocked'), findsNothing);
+    expect(find.byTooltip('Report or block Voter u2'), findsOneWidget);
+
+    repository.error = null;
+    await tap(tester, find.text('Try again'));
+    expect(repository.calls, ['blockUser:u2', 'blockUser:u2']);
+    expect(find.text("'Voter u2' has been blocked"), findsOneWidget);
+    await tap(tester, find.text('Back'));
+    await finish(tester);
+  });
+
+  testWidgets('never says blocked when the server could not block', (
+    tester,
+  ) async {
+    final repository = FakeSafetyRepository()..canBlock = false;
+    await pumpScreen(
+      tester,
+      const PlayScreen(),
+      repository: repository,
+      votes: [testVote('a1', anonymous: true), testVote('a2', anonymous: true)],
+    );
+    await tap(tester, find.byTooltip(anonymousCardControl));
+    await tap(tester, find.text('Block user'));
+    await tap(tester, find.text('Yes'));
+    expect(find.text('This user could not be blocked.'), findsOneWidget);
+    expect(find.textContaining('has been'), findsNothing);
+    await tap(tester, find.text('Back'));
+
+    await tap(tester, find.byTooltip(anonymousCardControl));
+    await tap(tester, find.text('Report user'));
+    await tap(tester, find.text('Spam or scam'));
+    await tap(tester, find.text('Submit report'));
+    await tap(tester, find.text('Yes'));
+    expect(find.text('This user has been reported'), findsOneWidget);
+    expect(
+      find.textContaining('This user could not be blocked.'),
+      findsOneWidget,
+    );
+    await tap(tester, find.text('Back'));
+    await finish(tester);
+  });
+
+  for (final block in [true, false]) {
+    testWidgets('reporting a named voter ${block ? 'with' : 'without'} a '
+        'block says exactly that', (tester) async {
+      final repository = FakeSafetyRepository();
+      await pumpScreen(
+        tester,
+        const PlayScreen(),
+        repository: repository,
+        votes: [testVote('v2', from: 'u2')],
+      );
+      await tap(tester, find.byTooltip('Report or block Voter u2'));
+      await tap(tester, find.text('Report user'));
+      await tap(tester, find.text('Spam or scam'));
+      if (!block) await tap(tester, find.byType(SwitchListTile));
+      await tap(tester, find.text('Submit report'));
+      expect(
+        find.text(
+          block
+              ? 'Are you sure you want to block and report this user?'
+              : 'Are you sure you want to report this user?',
+        ),
+        findsOneWidget,
+      );
+
+      // Nothing is sent until the user says yes.
+      await tap(tester, find.text('Cancel'));
+      expect(repository.calls, isEmpty);
+      await tap(tester, find.text('Submit report'));
+      await tap(tester, find.text('Yes'));
+      expect(repository.calls, ['reportInteraction:v2:spam:$block']);
+      expect(
+        find.text(
+          block
+              ? "'Voter u2' has been blocked and reported"
+              : "'Voter u2' has been reported",
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('could not be blocked'), findsNothing);
+      await tap(tester, find.text('Back'));
+      await finish(tester);
+    });
+  }
 
   Future<void> openReportSheet(WidgetTester tester) async {
     await tester.tap(find.byTooltip(anonymousCardControl));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    await tester.tap(find.text('Report…'));
+    await tester.tap(find.text('Report user'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
   }
@@ -143,13 +271,15 @@ void main() {
     expect(find.text('Also block this anonymous voter'), findsOneWidget);
     expect(tester.widget<SwitchListTile>(blockSwitch).value, true);
     await tester.enterText(find.byType(TextField), 'Votes every hour');
-    await tester.tap(find.text('Submit report'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
+    await tap(tester, find.text('Submit report'));
+    await tap(tester, find.text('Yes'));
 
     expect(repository.calls, ['reportInteraction:a1:harassment:true']);
     expect(repository.lastDetails, 'Votes every hour');
-    expect(find.text('Report sent'), findsOneWidget);
+    expect(
+      find.text('This user has been blocked and reported'),
+      findsOneWidget,
+    );
     expect(
       find.textContaining(
         'Thanks for letting us know. Our team reviews every report within '
@@ -157,13 +287,9 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(
-      find.textContaining('They can no longer vote for you.'),
-      findsOneWidget,
-    );
     expect(find.byTooltip(anonymousCardControl), findsNothing);
 
-    await tester.tap(find.text('OK'));
+    await tester.tap(find.text('Back'));
     await finish(tester);
   });
 
@@ -183,14 +309,10 @@ void main() {
     await tester.tap(find.text('Spam or scam'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.text('Submit report'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await tap(tester, find.text('Submit report'));
+    await tap(tester, find.text('Yes'));
 
-    expect(
-      find.text("Your report wasn't sent. No connection"),
-      findsOneWidget,
-    );
+    expect(find.text("Your report wasn't sent. No connection"), findsOneWidget);
     // The card came back behind the sheet.
     expect(find.byTooltip(anonymousCardControl), findsOneWidget);
 
@@ -203,8 +325,12 @@ void main() {
       'reportInteraction:a1:spam:true',
       'reportInteraction:a1:spam:true',
     ]);
-    expect(find.text('Report sent'), findsOneWidget);
-    await tester.tap(find.text('OK'));
+    // The retry was already confirmed, so it does not ask again.
+    expect(
+      find.text('This user has been blocked and reported'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Back'));
     await finish(tester);
   });
 
@@ -232,7 +358,10 @@ void main() {
     expect(find.text('Voter u3'), findsOneWidget);
     // Still waiting in Play, where the voter is introduced.
     expect(find.text('Voter u2'), findsNothing);
-    expect(find.text('1 more vote is waiting for you in Play.'), findsOneWidget);
+    expect(
+      find.text('1 more vote is waiting for you in Play.'),
+      findsOneWidget,
+    );
 
     final rowMenu = find.byTooltip('Hide, report or block this anonymous vote');
     await tester.ensureVisible(rowMenu);
@@ -275,16 +404,21 @@ void main() {
     // A match isn't a vote, so it can be reported or blocked but not hidden.
     expect(find.text('Hide this vote'), findsNothing);
 
-    await tester.tap(find.text('Block…'));
+    await tester.tap(find.text('Block user'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Block Sam?'), findsOneWidget);
+    expect(
+      find.text('Are you sure you want to block this user?'),
+      findsOneWidget,
+    );
 
-    await tester.tap(find.text('Block'));
+    await tester.tap(find.text('Yes'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(repository.calls, ['blockUser:u1']);
+    expect(find.text("'Sam' has been blocked"), findsOneWidget);
+    await tap(tester, find.text('Back'));
     expect(find.text('Sam'), findsNothing);
     expect(find.text('Alex'), findsOneWidget);
     await finish(tester);

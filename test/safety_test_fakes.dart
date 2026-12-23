@@ -93,6 +93,9 @@ class FakeSafetyRepository implements SafetyRepository {
   final List<String> calls = [];
   Completer<void>? gate;
   Object? error;
+
+  /// False when the server finds nobody left to block.
+  bool canBlock = true;
   String? lastDetails;
   BlockedUsersResult blockedUsers = const BlockedUsersResult();
 
@@ -111,7 +114,7 @@ class FakeSafetyRepository implements SafetyRepository {
   @override
   Future<bool> blockInteractionSender(String interactionId) async {
     await _call('blockInteractionSender:$interactionId');
-    return true;
+    return canBlock;
   }
 
   @override
@@ -123,7 +126,11 @@ class FakeSafetyRepository implements SafetyRepository {
   }) async {
     lastDetails = details;
     await _call('reportInteraction:$interactionId:${reason?.apiValue}:$block');
-    return ReportResult(reportId: 'report-1', hidden: true, blocked: block);
+    return ReportResult(
+      reportId: 'report-1',
+      hidden: true,
+      blocked: block && canBlock,
+    );
   }
 
   @override
@@ -135,7 +142,7 @@ class FakeSafetyRepository implements SafetyRepository {
   }) async {
     lastDetails = details;
     await _call('reportUser:$userId:${reason?.apiValue}:$block');
-    return ReportResult(reportId: 'report-1', blocked: block);
+    return ReportResult(reportId: 'report-1', blocked: block && canBlock);
   }
 
   @override

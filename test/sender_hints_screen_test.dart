@@ -160,7 +160,10 @@ void main() {
     await openHints(tester);
     await tester.tap(find.byKey(const Key('sender-hints-block')));
     await tester.pumpAndSettle();
-    expect(find.text('Block this anonymous voter?'), findsOneWidget);
+    expect(
+      find.text('Are you sure you want to block this user?'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(find.byType(SenderHintsScreen), findsOneWidget);

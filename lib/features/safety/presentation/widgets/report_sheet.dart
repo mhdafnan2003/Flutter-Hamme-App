@@ -10,10 +10,18 @@ import '../../domain/models/report_reason.dart';
 import '../../domain/models/report_result.dart';
 import '../../domain/models/safety_target.dart';
 import '../safety_error_message.dart';
+import 'safety_dialogs.dart';
 
 /// How a submitted report sheet ended.
 class ReportOutcome {
-  const ReportOutcome({required this.blocked, this.alreadyRemoved = false});
+  const ReportOutcome({
+    required this.blocked,
+    this.blockRequested = false,
+    this.alreadyRemoved = false,
+  });
+
+  /// Whether the user also asked to block the sender.
+  final bool blockRequested;
 
   /// Whether the server blocked the sender.
   final bool blocked;
@@ -74,6 +82,14 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
     final reason = _reason;
     if (reason == null || _submitting) return;
     FocusScope.of(context).unfocus();
+    // A retry after an error was already confirmed.
+    if (_error == null) {
+      final confirmed = await confirmSafetyAction(
+        context,
+        _block ? SafetyTexts.confirmBlockAndReport : SafetyTexts.confirmReport,
+      );
+      if (!confirmed || !mounted) return;
+    }
     setState(() {
       _submitting = true;
       _error = null;
@@ -89,7 +105,9 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
             block: _block,
           );
       if (!mounted) return;
-      Navigator.of(context).pop(ReportOutcome(blocked: result.blocked));
+      Navigator.of(
+        context,
+      ).pop(ReportOutcome(blocked: result.blocked, blockRequested: _block));
     } on SafetyTargetGoneException {
       if (!mounted) return;
       Navigator.of(
@@ -205,8 +223,7 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
                 fontSize: 16,
                 color: TColors.darkGrey,
               ),
-              counterText:
-                  '${_details.text.length}/$kReportDetailsMaxLength',
+              counterText: '${_details.text.length}/$kReportDetailsMaxLength',
               filled: true,
               fillColor: _panelColor(context),
               contentPadding: const EdgeInsets.all(16),
