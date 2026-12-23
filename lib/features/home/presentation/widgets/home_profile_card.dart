@@ -3,8 +3,6 @@ import 'dart:typed_data';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_svg/flutter_svg.dart';
-import 'package:go_router/go_router.dart';
 import 'package:hamme_app/providers/onboarding_providers.dart';
 import 'package:hamme_app/features/profile/presentation/utils/change_profile_photo.dart';
 import 'package:hamme_app/utils/constants/colors.dart';
@@ -73,71 +71,42 @@ class _HomeProfileCardState extends ConsumerState<HomeProfileCard> {
                   color: Color(0xFFA678FF),
                   borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
                 ),
-                child: Stack(
-                  children: [
-                    Positioned(
-                      top: 8,
-                      right: 12,
-                      child: Semantics(
-                        button: true,
-                        label: 'Edit profile',
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => context.push('/profile'),
-                          child: SizedBox(
-                            width: 32,
-                            height: 32,
-                            child: Center(
-                              child: SvgPicture.asset(
-                                'assets/icons/home_edit.svg',
-                                width: 24,
-                                height: 24,
-                              ),
-                            ),
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Padding(
+                    padding: EdgeInsets.only(bottom: hasUsername ? 12 : 24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          profileName,
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: TFonts.nunito,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 20,
+                            height: 1.35,
+                            color: TColors.white,
                           ),
                         ),
-                      ),
-                    ),
-                    Align(
-                      alignment: Alignment.bottomCenter,
-                      child: Padding(
-                        padding: EdgeInsets.only(bottom: hasUsername ? 12 : 24),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              profileName,
-                              textAlign: TextAlign.center,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontFamily: TFonts.nunito,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 20,
-                                height: 1.35,
-                                color: TColors.white,
-                              ),
+                        if (hasUsername)
+                          Text(
+                            username.startsWith('@') ? username : '@$username',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontFamily: TFonts.nunito,
+                              fontWeight: FontWeight.w500,
+                              fontSize: 12,
+                              height: 4 / 3,
+                              color: TColors.white,
                             ),
-                            if (hasUsername)
-                              Text(
-                                username.startsWith('@')
-                                    ? username
-                                    : '@$username',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontFamily: TFonts.nunito,
-                                  fontWeight: FontWeight.w500,
-                                  fontSize: 12,
-                                  height: 4 / 3,
-                                  color: TColors.white,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
+                          ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
               const Padding(

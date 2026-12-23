@@ -77,7 +77,8 @@ void main() {
     expect(find.text('Inbox'), findsNothing);
     expect(tester.getCenter(find.text('Share')).dx, closeTo(113, 0.1));
     expect(tester.getCenter(find.text('Play')).dx, closeTo(285, 0.1));
-    expect(find.bySemanticsLabel('Edit profile'), findsOneWidget);
+    // No pencil on the card; the profile opens from the top bar.
+    expect(find.bySemanticsLabel('Edit profile'), findsNothing);
     expect(find.text('Share!').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
