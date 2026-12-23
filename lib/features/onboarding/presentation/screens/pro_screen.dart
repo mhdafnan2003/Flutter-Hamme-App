@@ -566,6 +566,9 @@ class _ProScreenState extends ConsumerState<ProScreen> {
                                                         Colors.transparent,
                                                     shadowColor:
                                                         Colors.transparent,
+                                                    // The app theme would add a
+                                                    // thin blue line.
+                                                    side: BorderSide.none,
                                                     padding: EdgeInsets.zero,
                                                     shape: RoundedRectangleBorder(
                                                       borderRadius:

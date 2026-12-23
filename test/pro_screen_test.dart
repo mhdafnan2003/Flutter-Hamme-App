@@ -159,6 +159,10 @@ void main() {
       closeTo(0, 0.001),
     );
     expect(tester.getSize(find.byType(ElevatedButton)), const Size(345, 62));
+    final subscribe = tester.widget<ElevatedButton>(
+      find.byType(ElevatedButton),
+    );
+    expect(subscribe.style?.side?.resolve({}), BorderSide.none);
     expect(tester.takeException(), isNull);
   });
 
