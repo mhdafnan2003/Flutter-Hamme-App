@@ -2,6 +2,13 @@
 <html lang="en">
 
 <head>
+  <!-- One address for the site: the browser keeps its voter ID and "already
+       voted" list per address, so hamme.app and www.hamme.app would each allow a vote. -->
+  <script>
+    if (window.location.hostname === 'hamme.app') {
+      window.location.replace('https://www.hamme.app' + window.location.pathname + window.location.search + window.location.hash);
+    }
+  </script>
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-D22X5J4HZ9"></script>
   <script>
