@@ -14,6 +14,10 @@ import 'package:hamme_app/utils/constants/text_strings.dart';
 class HomeProfileCard extends ConsumerStatefulWidget {
   const HomeProfileCard({super.key});
 
+  /// How far the photo sticks out above the card. This space is part of the
+  /// widget, because taps outside a widget's own area are not received.
+  static const double photoOverlap = 53;
+
   @override
   ConsumerState<HomeProfileCard> createState() => _HomeProfileCardState();
 }
@@ -44,11 +48,11 @@ class _HomeProfileCardState extends ConsumerState<HomeProfileCard> {
     }
 
     return Stack(
-      clipBehavior: Clip.none,
       alignment: Alignment.topCenter,
       children: [
         Container(
           width: double.infinity,
+          margin: const EdgeInsets.only(top: HomeProfileCard.photoOverlap),
           decoration: BoxDecoration(
             color: TColors.white,
             borderRadius: BorderRadius.circular(18),
@@ -153,7 +157,7 @@ class _HomeProfileCardState extends ConsumerState<HomeProfileCard> {
           ),
         ),
         Positioned(
-          top: -53,
+          top: 0,
           // Tapping the photo changes it (the picker opens directly).
           child: Semantics(
             button: true,

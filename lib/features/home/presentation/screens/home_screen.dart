@@ -44,7 +44,8 @@ class HomeScreen extends ConsumerWidget {
                     0.0,
                     1.0,
                   );
-                  final profileGap = 73 + 27 * room;
+                  final profileGap =
+                      73 + 27 * room - HomeProfileCard.photoOverlap;
                   final firstCardGap = 4 + 36 * room;
                   final secondCardGap = 8 + 10 * room;
                   final bottomGap = 40 * room;

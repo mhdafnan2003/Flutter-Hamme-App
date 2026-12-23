@@ -9,6 +9,7 @@ import 'package:hamme_app/models/auth_session.dart';
 import 'package:hamme_app/providers/auth_providers.dart';
 import 'package:hamme_app/utils/constants/image_strings.dart';
 import 'package:hamme_app/utils/constants/text_strings.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _SignedOutAuthController extends AuthController {
@@ -126,6 +127,69 @@ void main() {
       );
     }
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a tap anywhere on the photo opens the gallery directly', (
+    tester,
+  ) async {
+    final pickerCalls = <MethodCall>[];
+    const picker = MethodChannel('plugins.flutter.io/image_picker');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(picker, (call) async {
+      pickerCalls.add(call);
+      return null; // The user closes the gallery without a pick.
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(picker, null));
+
+    for (final size in const [Size(393, 852), Size(320, 568)]) {
+      pickerCalls.clear();
+      await pumpHome(tester, size);
+      final photo = tester.getRect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics &&
+              widget.properties.label == 'Change profile photo',
+        ),
+      );
+      expect(photo.size, const Size(120, 120));
+      // The photo sticks out 53 px above the card: its upper part must react
+      // to taps as well as the lower part on the card.
+      for (final dy in [10.0, 40.0, 60.0, 110.0]) {
+        await tester.tapAt(Offset(photo.center.dx, photo.top + dy));
+        await tester.pumpAndSettle();
+      }
+      expect(pickerCalls.map((call) => call.method), [
+        for (var i = 0; i < 4; i++) 'pickImage',
+      ]);
+      for (final call in pickerCalls) {
+        expect((call.arguments as Map)['source'], ImageSource.gallery.index);
+      }
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('keeps the photo and card where the design has them', (
+    tester,
+  ) async {
+    Future<(double, double)> tops(Size size) async {
+      await pumpHome(tester, size);
+      final photo = find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.label == 'Change profile photo',
+      );
+      return (
+        tester.getRect(photo).top,
+        tester.getRect(find.text('Step 1: Copy your link')).top,
+      );
+    }
+
+    final tall = await tops(const Size(393, 852));
+    expect(tall.$1, closeTo(149.8, 0.5));
+    expect(tall.$2, closeTo(451.4, 0.5));
+    final short = await tops(const Size(320, 568));
+    expect(short.$1, closeTo(123, 0.5));
+    expect(short.$2, closeTo(389, 0.5));
   });
 
   testWidgets('keeps Share reachable by scrolling on a narrow short phone', (
