@@ -136,7 +136,7 @@ void main() {
             closeTo(196, 1),
           );
           expect(
-            tester.getRect(find.text('Reveal any reaction')).top,
+            tester.getRect(find.text('See who reacted to you')).top,
             closeTo(328, 1),
           );
           expect(

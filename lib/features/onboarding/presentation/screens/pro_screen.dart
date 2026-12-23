@@ -450,7 +450,7 @@ class _ProScreenState extends ConsumerState<ProScreen> {
                                                 icon: const _ProFeatureIcon(
                                                   TImages.proEyes,
                                                 ),
-                                                title: 'Reveal any reaction',
+                                                title: 'See who reacted to you',
                                                 subtitle:
                                                     'Get hints to help you reveal your\nviewers.',
                                               ),
