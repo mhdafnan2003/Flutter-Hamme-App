@@ -300,7 +300,7 @@ class _ProScreenState extends ConsumerState<ProScreen> {
             ? 'Restore purchase'
             : billing.error != null
             ? 'Try again'
-            : 'Subscribe';
+            : 'Continue';
     final Future<void> Function() onCta =
         isUpgrade ? _buyPro : _continueOnboardingWithPurchase;
     final String? errorText =

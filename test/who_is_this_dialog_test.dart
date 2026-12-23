@@ -173,7 +173,7 @@ void main() {
     expect(question, findsOneWidget);
     await tap(tester, find.text('I WANT TO KNOW'));
 
-    await tap(tester, find.text('Subscribe'));
+    await tap(tester, find.text('Continue'));
     expect(find.byType(ProScreen), findsNothing);
     expect(question, findsNothing);
     expect(find.text('HINTS PAGE').hitTestable(), findsOneWidget);
@@ -185,7 +185,7 @@ void main() {
   ) async {
     await pumpMatch(tester);
     await openMatchThenPro(tester);
-    await tap(tester, find.text('Subscribe'));
+    await tap(tester, find.text('Continue'));
     expect(question, findsNothing);
     expect(find.text('HINTS PAGE').hitTestable(), findsOneWidget);
   });

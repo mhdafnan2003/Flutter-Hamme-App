@@ -10,7 +10,7 @@ Snap Kit Staging setup, which only demo users can use. See `docs/snap-kit-setup.
 
 1. In TestFlight, install the new build on a real iPhone and check:
    - sign up, then add a profile photo (the system photo picker opens with no permission pop-up first);
-   - the paywall: Unlock Unlimited Access, then Subscribe with a Sandbox Apple ID completes;
+   - the paywall: Unlock Unlimited Access, then "Continue" with a Sandbox Apple ID completes;
    - share to Instagram and to Snapchat (both should open the app or the share sheet without errors);
    - Settings → Delete account works.
 2. App Store Connect → the 1.0 version → **Build**: select the new build.
@@ -37,12 +37,12 @@ How to test the main flow:
 2. Friends open the link on the web and pick a reaction. Received reactions appear in the Play tab; a match happens when two people pick the same reaction for each other.
 
 In-App Purchase (hamme_pro_weekly, weekly auto-renewing subscription):
-Tap "Unlock Unlimited Access" → Subscribe. The plan name, weekly price, and auto-renewal / cancellation terms are shown on the paywall before purchase.
+Tap "Unlock Unlimited Access" → "Continue". The plan name, weekly price, and auto-renewal / cancellation terms are shown on the paywall before purchase.
 Sandbox Apple ID: [sandbox email] / [password]
 
 Changes since the last review:
 - Photo access (5.1.1(iv)): the app opens the system photo picker directly. There is no custom pre-permission screen and no photo-library permission prompt.
-- Paywall (3.1.2): the Subscribe button, plan name, weekly price, and auto-renew/cancel terms are clearly shown, with a full-size close button.
+- Paywall (3.1.2): the "Continue" button, plan name, weekly price, and auto-renew/cancel terms are clearly shown, with a full-size close button.
 - The app is iPhone-only, portrait.
 - Fixed a purchase issue where an expired, unfinished transaction could block a new subscription.
 
@@ -66,7 +66,7 @@ Welcome to Hamme! Share your link, see how your friends react, and find out when
 
 ```text
 - Share your story image to Instagram and Snapchat.
-- Subscribe from the paywall with a Sandbox account.
+- Subscribe with the "Continue" button on the paywall, using a Sandbox account.
 - Add or change your profile photo.
 - Settings → Delete account.
 ```
