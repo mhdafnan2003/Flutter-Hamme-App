@@ -84,7 +84,11 @@ function setup({ voterCreatedAt, votedInApp = false, hiddenAt } = {}) {
       recipientStillWantsVote: async (interaction) => !interaction.hiddenByRecipientAt,
       visibleToRecipientFilter: () => ({ hiddenByRecipientAt: null }),
     },
-    './pushService': { sendToUser: async (_, message) => pushes.push(message.body) },
+    './notificationTextService': {
+      textForVote: async ({ type }) => ({ title: 'New reaction', body: type }),
+      textForMatch: async () => ({ title: 'Mutual', body: 'match' }),
+    },
+    './pushService': { sendToUser: async (_, message) => pushes.push(message.silent ? 'silent' : message.body) },
     '../config/env': {},
     '../utils/proEntitlement': require('../src/utils/proEntitlement'),
   };
@@ -118,7 +122,7 @@ test('an anonymous web vote is visible at once and its push follows in seconds',
   assert.equal(app.timers.length, 1);
   assert.ok(app.timers[0].delayMs <= 10 * 1000);
   await app.timers[0].run();
-  assert.deepEqual(app.pushes, ['Someone voted on your poll']);
+  assert.deepEqual(app.pushes, ['crush']);
 });
 
 test('an account from before the vote puts its name on the same poll', async () => {
@@ -126,7 +130,7 @@ test('an account from before the vote puts its name on the same poll', async () 
   await app.finalize();
   assert.deepEqual(app.saved, [VOTER]);
   assert.equal(app.created.length, 0);
-  assert.deepEqual(app.pushes, ['Voter voted on your poll']);
+  assert.deepEqual(app.pushes, ['silent']);
   assert.equal(app.pending.status, 'finalized');
 });
 
@@ -138,7 +142,7 @@ test('an account made after the vote sends one second, named poll', async () => 
   assert.equal(app.created.length, 1);
   assert.equal(app.created[0].fromUser, VOTER);
   assert.equal(app.created[0].metadata.anonymous, false);
-  assert.deepEqual(app.pushes, ['Voter voted on your poll']);
+  assert.deepEqual(app.pushes, ['crush']);
 });
 
 test('no second poll when the voter already voted in the app', async () => {

@@ -9,7 +9,9 @@ const cardSessionSchema = new mongoose.Schema(
       unique: true,
     },
     count: { type: Number, default: 0, min: 0 },
-    windowStartedAt: { type: Date, default: Date.now },
+    windowStartedAt: { type: Date, default: Date.now, index: true },
+    // The window whose end was already announced (playResetService).
+    resetNotifiedWindow: { type: Date, default: null },
   },
   { timestamps: true }
 );

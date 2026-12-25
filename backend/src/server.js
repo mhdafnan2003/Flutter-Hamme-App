@@ -55,8 +55,8 @@ function startServer() {
     // Fetch the sender-hints IP databases in the background (never blocks).
     geoIp.warmUp();
   });
-  // The hourly reminders job needs the database; on Vercel its own schedule
-  // runs it instead (startReminderScheduler returns null there).
+  // The notification jobs need the database; on Vercel its own schedule
+  // runs the reminders instead (startReminderScheduler returns null there).
   let reminderScheduler = null;
   connectWithRetry().then(() => {
     reminderScheduler = startReminderScheduler();

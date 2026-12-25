@@ -4,8 +4,9 @@ const assert = require('node:assert/strict');
 const reminderService = require('../src/services/reminderService');
 
 const DAY = 24 * 60 * 60 * 1000;
-// 18:05 UTC: inside a 17–21 window for UTC users, outside it for UTC+5:30.
-const NOW = new Date('2026-12-17T18:05:00Z');
+// 11:30 in UTC (first story message).
+const NOW = new Date('2026-12-17T11:30:02Z');
+const at = (iso) => new Date(iso);
 
 // ── A tiny in-memory stand-in for the Mongo queries the job makes ───────────
 
@@ -27,6 +28,7 @@ function matchesValue(actual, cond) {
       case '$exists': return (actual !== undefined) === expected;
       case '$in': return expected.some((e) => (e === null ? actual == null : same(actual, e)));
       case '$lte': return actual != null && actual <= expected;
+      case '$lt': return actual != null && actual < expected;
       case '$gt': return actual != null && actual > expected;
       default: throw new Error(`Unsupported operator ${op}`);
     }
@@ -54,7 +56,9 @@ function query(run) {
 }
 
 function fakeModels({ users = [], interactions = [], reminders = {} } = {}) {
-  let config = { reminders: { enabled: true, ...reminders } };
+  let config = {
+    reminders: { ...reminderService.DEFAULT_SETTINGS, fallbackUtcOffsetMinutes: 0, ...reminders },
+  };
   const User = {
     docs: users,
     find: (filter) => query(({ limit }) =>
@@ -62,7 +66,7 @@ function fakeModels({ users = [], interactions = [], reminders = {} } = {}) {
         .filter((u) => matches(u, filter))
         .sort((a, b) => String(a._id).localeCompare(String(b._id)))
         .slice(0, limit)
-        .map((u) => ({ _id: u._id }))),
+        .map((u) => ({ _id: u._id, reminderUtcOffsetMinutes: u.reminderUtcOffsetMinutes }))),
     updateOne: async (filter, update) => {
       const doc = users.find((u) => matches(u, filter));
       if (!doc) return { matchedCount: 0, modifiedCount: 0 };
@@ -106,33 +110,62 @@ function fakePush() {
 }
 
 async function run(models, push, extra = {}) {
-  return reminderService.runReminders({ now: NOW, models, push, random: () => 0, ...extra });
+  return reminderService.runReminders({ now: NOW, models, push, ...extra });
 }
 
 // ── Due-user selection ──────────────────────────────────────────────────────
 
-test('only users who are due get a reminder', async () => {
+test('everyone gets each of the four messages once a day, at its local time', async () => {
+  const zones = { utc: 0, india: 330, newYork: -300, nepal: 345, unknown: null };
+  const models = fakeModels({
+    users: Object.entries(zones).map(([id, reminderUtcOffsetMinutes]) => user(id, { reminderUtcOffsetMinutes })),
+    reminders: { fallbackUtcOffsetMinutes: 330 },
+  });
+  const push = fakePush();
+  const got = {};
+  // Two days of quarter-hourly runs, each a moment after the quarter.
+  const start = at('2026-12-17T00:00:02Z').getTime();
+  for (let i = 0; i < 2 * 96; i += 1) {
+    const now = new Date(start + i * 15 * 60 * 1000);
+    push.sent.length = 0;
+    await run(models, push, { now });
+    for (const { userId, title, data } of push.sent) {
+      assert.equal(data.type, 'reminder');
+      const local = new Date(now.getTime() + (zones[userId] ?? 330) * 60 * 1000);
+      (got[userId] ||= []).push(local.toISOString().slice(11, 16) + ' ' + title);
+    }
+  }
+  const expected = reminderService.DEFAULT_SETTINGS.messages.map((m) => m.time + ' ' + m.title);
+  for (const id of Object.keys(zones)) {
+    assert.equal(got[id].length, 8, id);
+    for (const line of expected) assert.equal(got[id].filter((x) => x === line).length, 2, id + ' ' + line);
+  }
+});
+
+test('skips people who turned reminders off, are banned or have no phone', async () => {
   const models = fakeModels({
     users: [
       user('a-due'),
       user('b-pref-off', { notificationPrefs: { reminders: false } }),
       user('c-banned', { isBanned: true }),
       user('d-no-token', { deviceTokens: [] }),
-      user('e-recent', { lastReminderAt: new Date(NOW.getTime() - 1 * DAY) }),
-      user('f-old-reminder', { lastReminderAt: new Date(NOW.getTime() - 4 * DAY) }),
-      user('g-night-there', { reminderUtcOffsetMinutes: 330 }), // 23:35 local
-      user('h-prefs-missing', { notificationPrefs: undefined }), // defaults to on
+      user('e-already', { lastReminderAt: at('2026-12-17T11:30:01Z') }),
+      user('f-yesterday', { lastReminderAt: at('2026-12-16T21:30:01Z') }),
+      user('g-other-zone', { reminderUtcOffsetMinutes: 60 }),
+      user('h-prefs-missing', { notificationPrefs: undefined }),
     ],
-    reminders: { frequencyDays: 3, windowStartHour: 17, windowEndHour: 21 },
   });
   const push = fakePush();
-  const result = await run(models, push);
+  await run(models, push);
+  assert.deepEqual(push.sent.map((m) => m.userId).sort(), ['a-due', 'f-yesterday', 'h-prefs-missing']);
+});
 
-  assert.deepEqual(push.sent.map((m) => m.userId).sort(), ['a-due', 'f-old-reminder', 'h-prefs-missing']);
-  assert.equal(result.sent, 3);
-  for (const message of push.sent) assert.equal(message.data.type, 'reminder');
-  assert.equal(models.User.docs.find((u) => u._id === 'a-due').lastReminderAt, NOW);
-  assert.equal(models.User.docs.find((u) => u._id === 'b-pref-off').lastReminderAt, null);
+test('a run missed during a restart is made up, but not hours later', async () => {
+  const push = fakePush();
+  await run(fakeModels({ users: [user('a')] }), push, { now: at('2026-12-17T12:10:00Z') });
+  assert.equal(push.sent.length, 1);
+  await run(fakeModels({ users: [user('a')] }), push, { now: at('2026-12-17T13:00:00Z') });
+  assert.equal(push.sent.length, 1);
 });
 
 test('respects the reminders pref even if it is turned off after the page was read', async () => {
@@ -155,18 +188,6 @@ test('running twice sends each reminder once', async () => {
   await Promise.all([run(models, push), run(models, push)]);
   await run(models, push);
   assert.deepEqual(push.sent.map((m) => m.userId).sort(), ['a', 'b']);
-});
-
-test('users without a stored offset use the fallback time zone', async () => {
-  const users = [user('unknown', { reminderUtcOffsetMinutes: null })];
-  const inWindow = fakePush();
-  await run(fakeModels({ users, reminders: { fallbackUtcOffsetMinutes: 0 } }), inWindow);
-  assert.equal(inWindow.sent.length, 1);
-
-  const outside = fakePush();
-  const users2 = [user('unknown', { reminderUtcOffsetMinutes: null })];
-  await run(fakeModels({ users: users2, reminders: { fallbackUtcOffsetMinutes: 330 } }), outside);
-  assert.equal(outside.sent.length, 0);
 });
 
 test('targeting skips users who got a reaction recently and brand-new accounts', async () => {
@@ -205,57 +226,33 @@ test('processes users in batches', async () => {
   assert.equal(result.considered, 25);
 });
 
-test('picks a message variant at random', async () => {
-  const variants = [{ title: 'One', body: '1' }, { title: 'Two', body: '2' }];
-  const push = fakePush();
-  await run(fakeModels({ users: [user('a')], reminders: { variants } }), push, { random: () => 0.99 });
-  assert.equal(push.sent[0].title, 'Two');
+test('more than 2,000 people are reached in one run', async () => {
+  const users = Array.from({ length: 2300 }, (_, i) => user('u' + String(i).padStart(4, '0')));
+  assert.equal((await run(fakeModels({ users }), fakePush())).sent, 2300);
 });
 
-// ── Pure helpers ────────────────────────────────────────────────────────────
-
-test('send window, including windows that wrap past midnight', () => {
-  const evening = { windowStartHour: 17, windowEndHour: 21 };
-  assert.equal(reminderService.isInWindow(17 * 60, evening), true);
-  assert.equal(reminderService.isInWindow(21 * 60, evening), false);
-  const late = { windowStartHour: 22, windowEndHour: 2 };
-  assert.equal(reminderService.isInWindow(23 * 60, late), true);
-  assert.equal(reminderService.isInWindow(60, late), true);
-  assert.equal(reminderService.isInWindow(12 * 60, late), false);
+test('settings from before messages had times are replaced by the new messages, turned on', () => {
+  const s = reminderService.normalizeSettings({ enabled: false, variants: [{ title: 'Old', body: 'x' }], frequencyDays: 3 });
+  assert.equal(s.enabled, true);
+  assert.deepEqual(s.messages.map((m) => m.time), ['11:30', '16:30', '19:30', '21:30']);
+  assert.equal(s.fallbackUtcOffsetMinutes, 330);
 });
 
-test('buildDueUserFilter picks the time zones inside the window and requires the pref', () => {
-  // At 18:05 UTC a 03:00–04:00 window is reached only by offsets around +9:00.
-  const filter = reminderService.buildDueUserFilter(NOW, {
-    enabled: true,
-    windowStartHour: 3,
-    windowEndHour: 4,
-  });
-  const offsets = filter.$and[1].$or[0].reminderUtcOffsetMinutes.$in;
-  assert.ok(offsets.includes(540));
-  assert.ok(!offsets.includes(0));
-  assert.equal(filter.$and[1].$or.length, 1); // the UTC fallback is outside the window
-  assert.equal(filter['notificationPrefs.reminders'].$ne, false);
-});
-
-test('normalizeSettings clamps values and keeps defaults', () => {
+test('normalizeSettings drops incomplete messages and off-quarter times', () => {
   const s = reminderService.normalizeSettings({
-    frequencyDays: 999,
-    windowStartHour: 5,
-    windowEndHour: 5,
-    variants: [{ title: ' Hi ', body: ' there ' }, { title: '', body: 'x' }],
+    messages: [
+      { time: '20:15', title: ' Hi ', body: ' there ' },
+      { time: '20:20', title: 'a', body: 'b' },
+      { time: '09:00', title: '', body: 'b' },
+    ],
   });
-  assert.equal(s.frequencyDays, 60);
-  assert.equal(s.windowStartHour, reminderService.DEFAULT_SETTINGS.windowStartHour);
-  assert.deepEqual(s.variants, [{ title: 'Hi', body: 'there' }]);
+  assert.deepEqual(s.messages, [{ time: '20:15', title: 'Hi', body: 'there' }]);
   assert.equal(s.enabled, false);
-  assert.equal(reminderService.normalizeSettings(undefined).variants.length, 3);
 });
 
 test('updateSettings refuses to turn reminders on without a message', async () => {
-  const models = fakeModels();
   await assert.rejects(
-    reminderService.updateSettings({ enabled: true, variants: [] }, models),
+    reminderService.updateSettings({ enabled: true, messages: [] }, fakeModels()),
     /at least one message/
   );
 });

@@ -49,6 +49,7 @@ function fixture({ pro = true, anonymous = false, matched = false, hidden = fals
       if (name === '../utils/safety') return { voteBlockedError: () => new ApiError(403, 'Vote blocked') };
       if (name === './appConfigService') return { getCardLimitStatus: async () => status, recordCardView: async () => status };
       if (name === './blockService') return {};
+      if (name === './notificationTextService') return { textForVote: async () => null, textForMatch: async () => null };
       if (name === './pushService') return { sendToUser: async () => {} };
       if (name === '../config/env') return { anonymousVoteBackEnabled: true };
       if (name === '../utils/proEntitlement') return require('../src/utils/proEntitlement');

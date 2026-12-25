@@ -7,6 +7,8 @@ const adminMiddleware = require('../middleware/adminMiddleware');
 const validateRequest = require('../middleware/validateRequest');
 const adminPanelHtml = require('../views/adminPanel');
 
+const { TIME_PATTERN } = require('../services/reminderService');
+
 const { requireOwner } = adminMiddleware;
 
 const router = express.Router();
@@ -180,12 +182,12 @@ router.put(
   requireOwner,
   [
     body('enabled').optional().isBoolean({ strict: true }),
-    body('variants').optional().isArray({ max: 20 }),
-    body('variants.*.title').optional().isString().trim().isLength({ min: 1, max: 60 }),
-    body('variants.*.body').optional().isString().trim().isLength({ min: 1, max: 180 }),
-    body('frequencyDays').optional().isInt({ min: 1, max: 60 }).toInt(),
-    body('windowStartHour').optional().isInt({ min: 0, max: 23 }).toInt(),
-    body('windowEndHour').optional().isInt({ min: 1, max: 24 }).toInt(),
+    body('messages').optional().isArray({ max: 20 }),
+    body('messages.*.time')
+      .matches(TIME_PATTERN)
+      .withMessage('Send times must be on a quarter hour, such as 11:30.'),
+    body('messages.*.title').isString().trim().isLength({ min: 1, max: 60 }),
+    body('messages.*.body').isString().trim().isLength({ min: 1, max: 180 }),
     body('fallbackUtcOffsetMinutes').optional().isInt({ min: -720, max: 840 }).toInt(),
     body('inactiveDays').optional().isInt({ min: 0, max: 365 }).toInt(),
   ],
@@ -193,8 +195,48 @@ router.put(
   adminController.updateReminders
 );
 
-// Runs the hourly job now (same rules: only users due a reminder get one).
+// Runs the job now (same rules: only users due a reminder get one).
 router.post('/reminders/run', adminMiddleware, requireOwner, adminController.runReminders);
+
+// ── Vote, match and play-reset notifications ────────────────────────────────
+router.get('/notifications', adminMiddleware, adminController.getNotificationTexts);
+
+router.put(
+  '/notifications',
+  adminMiddleware,
+  requireOwner,
+  [
+    body('texts').optional().isObject(),
+    body('texts.*.enabled').optional().isBoolean({ strict: true }),
+    body('texts.*.title').isString().trim().isLength({ min: 1, max: 60 }),
+    body('texts.*.body').isString().trim().isLength({ min: 1, max: 180 }),
+    body('countEvery').optional().isInt({ min: 2, max: 100 }).toInt(),
+  ],
+  validateRequest,
+  adminController.updateNotificationTexts
+);
+
+const testPushLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 30,
+  message: { message: 'Too many tests. Wait a minute and try again.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: { xForwardedForHeader: false, forwardedHeader: false },
+});
+
+// Sends one saved text to one account, so any admin may use it.
+router.post(
+  '/notifications/test',
+  adminMiddleware,
+  testPushLimiter,
+  [
+    body('account').isString().trim().isLength({ min: 1, max: 200 }),
+    body('key').isString().trim().isLength({ min: 1, max: 40 }),
+  ],
+  validateRequest,
+  adminController.testNotification
+);
 
 // ── Money ───────────────────────────────────────────────────────────────────
 router.get(

@@ -53,7 +53,12 @@ async function pruneTokens(userId, tokens) {
 }
 
 // The notification setting (User.notificationPrefs) that gates each push type.
-const PREF_BY_PUSH_TYPE = { vote: 'messages', match: 'matches', reminder: 'reminders' };
+const PREF_BY_PUSH_TYPE = {
+  vote: 'messages',
+  match: 'matches',
+  reminder: 'reminders',
+  play_reset: 'reminders',
+};
 
 /** Whether push sending is configured (FIREBASE_SERVICE_ACCOUNT_JSON). */
 function isConfigured() {
@@ -64,9 +69,10 @@ function isConfigured() {
  * Sends a push notification to every device registered to a user, unless they
  * turned that kind of notification off. Resolves true when at least one
  * device accepted it.
+ * With `silent`, nothing is shown: it only lets an open app refresh its data.
  * Never throws — a push failure must not affect the caller's request.
  */
-async function sendToUser(userId, { title, body, data = {}, imageUrl = null }) {
+async function sendToUser(userId, { title, body, data = {}, imageUrl = null, silent = false }) {
   try {
     const firebaseApp = getApp();
     if (!firebaseApp) {
@@ -131,6 +137,15 @@ async function sendToUser(userId, { title, body, data = {}, imageUrl = null }) {
       },
     };
 
+    if (silent) {
+      delete message.notification;
+      message.android = { priority: 'normal' };
+      message.apns = {
+        headers: { 'apns-priority': '5', 'apns-push-type': 'background' },
+        payload: { aps: { 'content-available': 1 } },
+      };
+    }
+
     const response = await getMessaging(firebaseApp).sendEachForMulticast(message);
 
     logger.info('[Push] FCM multicast dispatched', {
@@ -163,6 +178,7 @@ async function sendToUser(userId, { title, body, data = {}, imageUrl = null }) {
 }
 
 module.exports = {
+  PREF_BY_PUSH_TYPE,
   isConfigured,
   sendToUser,
 };

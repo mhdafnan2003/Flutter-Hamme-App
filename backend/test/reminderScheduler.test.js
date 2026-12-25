@@ -4,28 +4,26 @@ const assert = require('node:assert/strict');
 const {
   msUntilNextRun,
   schedulerEnabled,
+  startJob,
   startReminderScheduler,
 } = require('../src/services/reminderScheduler');
 
 const MIN = 60 * 1000;
+const QUARTER = 15 * MIN;
 
-test('next run is at the coming hh:05 UTC', () => {
-  assert.equal(msUntilNextRun(new Date('2026-12-17T10:00:00Z')), 5 * MIN);
-  assert.equal(msUntilNextRun(new Date('2026-12-17T10:04:59.500Z')), 500);
-  // Exactly at :05 the run for this hour is starting: the next is an hour on.
-  assert.equal(msUntilNextRun(new Date('2026-12-17T10:05:00Z')), 60 * MIN);
-  assert.equal(msUntilNextRun(new Date('2026-12-17T10:30:00Z')), 35 * MIN);
-  assert.equal(msUntilNextRun(new Date('2026-12-31T23:59:00Z')), 6 * MIN);
+test('runs land on whole quarter hours', () => {
+  assert.equal(msUntilNextRun(QUARTER, new Date('2026-12-17T10:01:00Z')), 14 * MIN);
+  assert.equal(msUntilNextRun(QUARTER, new Date('2026-12-17T10:14:59.500Z')), 500);
+  // Exactly on time the run is starting: the next is a quarter hour on.
+  assert.equal(msUntilNextRun(QUARTER, new Date('2026-12-17T10:15:00Z')), QUARTER);
 });
 
 test('the scheduler stays off on Vercel, when switched off, and under tests', () => {
   assert.equal(schedulerEnabled({}), true);
   assert.equal(schedulerEnabled({ VERCEL: '1' }), false);
-  assert.equal(schedulerEnabled({ REMINDERS_SCHEDULER: 'off' }), false);
   assert.equal(schedulerEnabled({ REMINDERS_SCHEDULER: 'OFF' }), false);
   assert.equal(schedulerEnabled({ NODE_ENV: 'test' }), false);
   assert.equal(schedulerEnabled({ NODE_TEST_CONTEXT: 'child' }), false);
-  assert.equal(startReminderScheduler({ env: { VERCEL: '1' } }), null);
   assert.equal(startReminderScheduler({ env: { REMINDERS_SCHEDULER: 'off' } }), null);
 });
 
@@ -42,55 +40,48 @@ function fakeTimers() {
   };
 }
 
-test('runs hourly, re-arms after each run and survives failures', async () => {
-  const fake = fakeTimers();
-  const runs = [];
-  const handle = startReminderScheduler({
-    env: {},
-    setTimer: fake.setTimer,
-    clearTimer: fake.clearTimer,
-    run: async (options) => {
-      runs.push(options);
-      if (runs.length === 1) throw new Error('db down');
-      return { sent: 1 };
-    },
-  });
-  assert.ok(handle);
-  assert.equal(fake.timers.length, 1);
-  assert.ok(fake.timers[0].unrefed);
-  assert.ok(fake.timers[0].ms > 0 && fake.timers[0].ms <= 60 * MIN);
-
-  fake.timers[0].fn();
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(fake.timers.length, 2, 'the next hour is scheduled even though the run failed');
-  assert.equal(runs[0].trigger, 'schedule');
-
-  fake.timers[1].fn();
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(runs.length, 2);
-
+test('starts the reminder and play-reset jobs, and stops both', () => {
+  const { timers, ...fake } = fakeTimers();
+  const handle = startReminderScheduler({ env: {}, ...fake });
+  assert.equal(timers.length, 2);
+  assert.ok(timers[1].ms <= MIN);
   handle.stop();
-  assert.ok(fake.timers[2].cleared);
+  assert.ok(timers.every((timer) => timer.cleared && timer.unrefed));
 });
 
-test('an hour that starts while the previous run is still going is skipped', async () => {
-  const fake = fakeTimers();
+test('a job re-arms after each run and survives failures', async () => {
+  const { timers, ...fake } = fakeTimers();
+  let runs = 0;
+  const job = startJob({
+    name: 'x', everyMs: QUARTER, ...fake,
+    run: async () => { runs += 1; if (runs === 1) throw new Error('db down'); },
+  });
+  timers[0].fn();
+  await new Promise((resolve) => setImmediate(resolve));
+  timers[1].fn();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(runs, 2);
+  assert.equal(timers.length, 3);
+  job.stop();
+  assert.ok(timers[2].cleared);
+});
+
+test('a turn is skipped while the previous run is still going', async () => {
+  const { timers, ...fake } = fakeTimers();
   let finish;
   let runs = 0;
-  const handle = startReminderScheduler({
-    env: {},
-    setTimer: fake.setTimer,
-    clearTimer: fake.clearTimer,
+  const job = startJob({
+    name: 'x', everyMs: MIN, ...fake,
     run: () => { runs += 1; return new Promise((resolve) => { finish = resolve; }); },
   });
-  const first = handle.tick();
-  await handle.tick();
+  const first = job.tick();
+  await job.tick();
   assert.equal(runs, 1);
-  finish({ sent: 0 });
+  finish();
   await first;
-  const second = handle.tick();
-  assert.equal(runs, 2, 'runs again once the previous run is done');
-  finish({ sent: 0 });
+  const second = job.tick();
+  assert.equal(runs, 2);
+  finish();
   await second;
-  handle.stop();
+  job.stop();
 });

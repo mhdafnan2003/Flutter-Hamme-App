@@ -8,7 +8,10 @@ const auditService = require('../services/auditService');
 const billingService = require('../services/billingService');
 const revenueService = require('../services/revenueService');
 const reminderService = require('../services/reminderService');
+const notificationTextService = require('../services/notificationTextService');
+const pushService = require('../services/pushService');
 const ApiError = require('../utils/ApiError');
+const User = require('../models/User');
 const { normalizeInstagramLink } = require('../utils/instagramLink');
 const { hasValidAdminKey } = require('../middleware/adminMiddleware');
 
@@ -213,14 +216,8 @@ async function getReminders(req, res) {
 function describeReminderChanges(before, after) {
   const changes = [];
   if (before.enabled !== after.enabled) changes.push(after.enabled ? 'turned on' : 'turned off');
-  if (JSON.stringify(before.variants) !== JSON.stringify(after.variants)) {
-    changes.push(`messages (${after.variants.length})`);
-  }
-  if (before.frequencyDays !== after.frequencyDays) {
-    changes.push(`frequency ${before.frequencyDays} → ${after.frequencyDays} days`);
-  }
-  if (before.windowStartHour !== after.windowStartHour || before.windowEndHour !== after.windowEndHour) {
-    changes.push(`window ${after.windowStartHour}:00–${after.windowEndHour}:00`);
+  if (JSON.stringify(before.messages) !== JSON.stringify(after.messages)) {
+    changes.push(`messages (${after.messages.map((m) => m.time).join(', ') || 'none'})`);
   }
   if (before.fallbackUtcOffsetMinutes !== after.fallbackUtcOffsetMinutes) {
     changes.push(`fallback UTC offset ${after.fallbackUtcOffsetMinutes} min`);
@@ -240,6 +237,82 @@ async function updateReminders(req, res) {
   });
   const { lastRun } = await reminderService.getSettings();
   return res.status(200).json({ settings, lastRun, limits: reminderService.LIMITS });
+}
+
+// ── Vote, match and play-reset notifications ────────────────────────────────
+
+async function getNotificationTexts(req, res) {
+  return res.status(200).json({ settings: await notificationTextService.getTexts() });
+}
+
+async function updateNotificationTexts(req, res) {
+  const { before, settings } = await notificationTextService.updateTexts(req.body);
+  const changed = Object.keys(settings.texts).filter(
+    (key) => JSON.stringify(before.texts[key]) !== JSON.stringify(settings.texts[key])
+  );
+  if (before.countEvery !== settings.countEvery) changed.push(`count every ${settings.countEvery}`);
+  await auditService.record(req, 'notifications.update', {
+    targetType: 'config',
+    summary: `Changed notifications: ${changed.join(', ') || 'no changes'}`,
+    details: { before, after: settings },
+  });
+  return res.status(200).json({ settings });
+}
+
+// The app opens the screen that belongs to the type, as with a real one.
+const PUSH_TYPE_BY_TEXT = { match: 'match', playReset1: 'play_reset', playReset2: 'play_reset' };
+
+async function testMessage(key) {
+  if (key.startsWith('story:')) {
+    const { settings } = await reminderService.getSettings();
+    const message = settings.messages[Number(key.slice('story:'.length))];
+    return message && { title: message.title, body: message.body, data: { type: 'reminder' } };
+  }
+  if (!notificationTextService.TEXT_KEYS.includes(key)) return null;
+  const { texts, countEvery } = await notificationTextService.getTexts();
+  return {
+    ...notificationTextService.fillCount(texts[key], countEvery),
+    data: { type: PUSH_TYPE_BY_TEXT[key] || 'vote' },
+  };
+}
+
+/** Sends one saved text to one account's phones, to see what it looks like. */
+async function testNotification(req, res) {
+  const message = await testMessage(req.body.key);
+  if (!message) throw new ApiError(404, 'Save this message first, then test it.');
+  if (!pushService.isConfigured()) {
+    throw new ApiError(503, 'Push notifications are not set up on the server.');
+  }
+
+  // A username, a poll link (or its last part) or an email address.
+  const account = req.body.account.replace(/^@/, '').replace(/[?#].*$/, '').replace(/\/+$/, '').split('/').pop();
+  const users = await User.find({
+    $or: [
+      { shareCode: account },
+      { oldShareCodes: account },
+      { username: account },
+      { username: account.toLowerCase() },
+      { email: account.toLowerCase() },
+    ],
+  }).select('+deviceTokens').limit(2);
+  if (!users.length) throw new ApiError(404, 'No account with that username, link or email.');
+  if (users.length > 1) throw new ApiError(409, 'More than one account has that name. Use the poll link instead.');
+
+  const [user] = users;
+  if (!user.deviceTokens?.length) {
+    throw new ApiError(409, 'No phone is registered for this account. Sign in to the app there and allow notifications.');
+  }
+  if (user.notificationPrefs?.[pushService.PREF_BY_PUSH_TYPE[message.data.type]] === false) {
+    throw new ApiError(409, 'This account turned this kind of notification off in the app settings.');
+  }
+  const sent = await pushService.sendToUser(user.id, message);
+  await auditService.record(req, 'notifications.test', {
+    targetType: 'user',
+    targetId: user.id,
+    summary: `Sent a test notification (${req.body.key}) to ${user.username || user.name || 'a user'}`,
+  });
+  if (!sent) throw new ApiError(502, 'The phone did not accept it. Open the app there once and try again.');
+  return res.status(200).json({ sent: true, name: user.username || user.name || '' });
 }
 
 async function runReminders(req, res) {
@@ -343,6 +416,9 @@ module.exports = {
   getReminders,
   updateReminders,
   runReminders,
+  getNotificationTexts,
+  updateNotificationTexts,
+  testNotification,
   revenue,
   syncRevenue,
   listAudit,

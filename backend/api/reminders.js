@@ -1,4 +1,4 @@
-// Hourly "Reminders to post" job, run by Vercel Schedules (see `schedules` in
+// Quarter-hourly "Reminders to post" job, run by Vercel Schedules (see `schedules` in
 // vercel.json). This is a private function target: it has no public URL
 // (every path is rewritten to api/index.js) and only Vercel's scheduler can
 // invoke it, so it needs no secret.
@@ -37,7 +37,7 @@ module.exports = async (req, res) => {
   }
 
   // Errors propagate: Vercel records a failed execution (runs are not retried;
-  // the next hourly run picks up anyone this one missed).
+  // the next run picks up anyone this one missed).
   await connectDatabase();
   const result = await reminderService.runReminders({ trigger: 'schedule', timeBudgetMs: 45000 });
   logger.info('[Reminders] Scheduled run', { executionId, sent: result.sent, skipped: result.skipped });

@@ -11,7 +11,7 @@
   },
   "schedules": {
     "post-reminders": {
-      "schedule": "5 * * * *",
+      "schedule": "*/15 * * * *",
       "function": "api/reminders"
     }
   },

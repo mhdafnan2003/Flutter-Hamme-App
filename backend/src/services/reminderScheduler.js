@@ -1,25 +1,23 @@
-// In-process hourly "Reminders to post" job for long-running servers (Railway).
-// It runs at minute :05 UTC every hour, the same slot as the Vercel schedule in
-// vercel.json. On Vercel that schedule (api/reminders.js) runs the job instead,
-// so this one stays off there. runReminders() claims each user atomically via
-// lastReminderAt, so an overlap with an admin "Run now" is harmless.
+// In-process notification jobs for long-running servers (Railway):
+//  - "Reminders to post", every 15 minutes (:00, :15, :30, :45);
+//  - "your plays are back", every minute.
+// On Vercel the schedule in vercel.json (api/reminders.js) runs the reminders
+// instead, so this stays off there. Both jobs claim each user atomically, so
+// overlapping runs or several replicas never send twice.
 //
-// REMINDERS_SCHEDULER=off turns it off (e.g. when several replicas run and
-// only one should send, though double runs are safe).
+// REMINDERS_SCHEDULER=off turns both off.
 
+const playResetService = require('./playResetService');
 const reminderService = require('./reminderService');
 const logger = require('../utils/logger');
 
-const RUN_AT_MINUTE = 5;
-const HOUR_MS = 60 * 60 * 1000;
-const TIME_BUDGET_MS = 10 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
+const REMINDERS_EVERY_MS = 15 * MINUTE_MS;
+const REMINDERS_TIME_BUDGET_MS = 12 * MINUTE_MS;
 
-/** Milliseconds from `now` until the next hh:05:00 UTC (always > 0). */
-function msUntilNextRun(now = new Date()) {
-  const next = new Date(now.getTime());
-  next.setUTCMinutes(RUN_AT_MINUTE, 0, 0);
-  if (next.getTime() <= now.getTime()) next.setTime(next.getTime() + HOUR_MS);
-  return next.getTime() - now.getTime();
+/** Milliseconds from `now` until the next whole multiple of `everyMs` (> 0). */
+function msUntilNextRun(everyMs, now = new Date()) {
+  return everyMs - (now.getTime() % everyMs);
 }
 
 function schedulerEnabled(env = process.env) {
@@ -30,37 +28,21 @@ function schedulerEnabled(env = process.env) {
 }
 
 /**
- * Starts the hourly timer chain. Returns a handle with stop(), or null when
- * the scheduler is disabled. Timers are unref'd so they never keep the process
- * alive on shutdown.
+ * Runs `run` at every multiple of `everyMs`, skipping a turn while the previous
+ * one is still going. Timers are unref'd so they never keep the process alive.
  */
-function startReminderScheduler({
-  env = process.env,
-  run = (options) => reminderService.runReminders(options),
-  setTimer = setTimeout,
-  clearTimer = clearTimeout,
-} = {}) {
-  if (!schedulerEnabled(env)) return null;
-
+function startJob({ name, everyMs, run, setTimer = setTimeout, clearTimer = clearTimeout }) {
   let timer = null;
   let running = false;
   let stopped = false;
 
   async function tick() {
-    if (running) {
-      logger.warn('[Reminders] Previous run still in progress; skipping this hour.');
-      return;
-    }
+    if (running) return;
     running = true;
     try {
-      const result = await run({ trigger: 'schedule', timeBudgetMs: TIME_BUDGET_MS });
-      logger.info('[Reminders] Scheduled run', {
-        sent: result?.sent,
-        claimed: result?.claimed,
-        skipped: result?.skipped,
-      });
+      await run();
     } catch (error) {
-      logger.error(`[Reminders] Scheduled run failed: ${error?.message || error}`);
+      logger.error(`[${name}] Scheduled run failed: ${error?.message || error}`);
     } finally {
       running = false;
     }
@@ -71,12 +53,11 @@ function startReminderScheduler({
     timer = setTimer(() => {
       scheduleNext();
       tick();
-    }, msUntilNextRun());
+    }, msUntilNextRun(everyMs));
     timer?.unref?.();
   }
 
   scheduleNext();
-  logger.info('[Reminders] Hourly scheduler started (runs at :05 UTC).');
   return {
     stop() {
       stopped = true;
@@ -86,4 +67,20 @@ function startReminderScheduler({
   };
 }
 
-module.exports = { msUntilNextRun, schedulerEnabled, startReminderScheduler };
+/** Starts both jobs. Returns a handle with stop(), or null when disabled. */
+function startReminderScheduler({
+  env = process.env,
+  runReminders = () => reminderService.runReminders({ timeBudgetMs: REMINDERS_TIME_BUDGET_MS }),
+  runPlayResets = () => playResetService.runPlayResets(),
+  ...timers
+} = {}) {
+  if (!schedulerEnabled(env)) return null;
+  const jobs = [
+    startJob({ name: 'Reminders', everyMs: REMINDERS_EVERY_MS, run: runReminders, ...timers }),
+    startJob({ name: 'PlayReset', everyMs: MINUTE_MS, run: runPlayResets, ...timers }),
+  ];
+  logger.info('[Reminders] Notification jobs started.');
+  return { stop: () => jobs.forEach((job) => job.stop()) };
+}
+
+module.exports = { msUntilNextRun, schedulerEnabled, startJob, startReminderScheduler };

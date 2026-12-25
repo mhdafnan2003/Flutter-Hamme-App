@@ -219,6 +219,10 @@ function interactionService(target) {
       recordCardView: async () => ({ limited: false }),
     },
     './blockService': { assertVoterSessionAllowed: async () => {} },
+    './notificationTextService': {
+      textForVote: async ({ type }) => ({ title: 'New reaction', body: type }),
+      textForMatch: async () => ({ title: 'Mutual', body: 'match' }),
+    },
     './pushService': { sendToUser: async () => true },
     '../config/env': {},
     '../utils/proEntitlement': require('../src/utils/proEntitlement'),

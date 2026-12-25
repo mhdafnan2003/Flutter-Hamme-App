@@ -2,146 +2,118 @@ const AppConfig = require('../models/AppConfig');
 const Interaction = require('../models/Interaction');
 const User = require('../models/User');
 const pushService = require('./pushService');
+const { DEFAULT_UTC_OFFSET_MINUTES } = require('./notificationTextService');
 const ApiError = require('../utils/ApiError');
 const logger = require('../utils/logger');
 
-// "Reminders to post": occasional pushes nudging users to share their poll
-// link again. Settings live in AppConfig.reminders and are edited from the
-// admin panel; the scheduled job (api/reminders.js) calls runReminders()
-// every hour.
+// "Reminders to post": pushes that nudge users to share their poll link in a
+// story. Each message has its own time of day, in the user's local time.
+// Settings live in AppConfig.reminders and are edited from the admin panel; the
+// scheduler calls runReminders() every 15 minutes.
 
-const HOUR_MS = 60 * 60 * 1000;
-const DAY_MS = 24 * HOUR_MS;
-// A run lands a few minutes after the hour (and Vercel adds jitter), so the
-// frequency check allows this much slack: "every day" must not slip to every
-// other day because today's run was two minutes earlier than yesterday's.
-const FREQUENCY_SLACK_MS = HOUR_MS;
-// Every real UTC offset is a multiple of 15 minutes, from -12:00 to +14:00.
+const MINUTE_MS = 60 * 1000;
+const DAY_MS = 24 * 60 * MINUTE_MS;
+const DAY_MINUTES = 24 * 60;
+// Every real UTC offset is a multiple of 15 minutes, from -12:00 to +14:00, and
+// so is every message time: one of the quarter-hourly runs is always on time.
+const STEP = 15;
 const MIN_OFFSET = -720;
 const MAX_OFFSET = 840;
-const OFFSET_STEP = 15;
+// A run missed during a restart, or cut short, is made up for this long.
+const CATCH_UP_MINUTES = 45;
 
-const LIMITS = {
-  variantsMax: 20,
-  titleMax: 60,
-  bodyMax: 180,
-  frequencyDaysMax: 60,
-  inactiveDaysMax: 365,
-};
+const LIMITS = { messagesMax: 20, titleMax: 60, bodyMax: 180, inactiveDaysMax: 365 };
+const TIME_PATTERN = /^([01]\d|2[0-3]):(00|15|30|45)$/;
 
 const DEFAULT_SETTINGS = Object.freeze({
-  enabled: false,
-  variants: [
-    { title: "Nobody's reacted in a while… 👀", body: 'Share your link again and see who has something to say.' },
-    { title: 'Crush, friend or frenemy? 🤔', body: 'Find out what people really think. Post your Hamme link again.' },
-    { title: 'Your poll is getting quiet', body: 'Add your link to your story to get new anonymous reactions.' },
+  enabled: true,
+  messages: [
+    { time: '11:30', title: 'Your story could be hiding a Crush 💌', body: 'Post your link and find out.' },
+    { time: '16:30', title: 'Who has a crush on you? 👀', body: 'Post your link and find out.' },
+    { time: '19:30', title: "Some people won't DM you 🤫", body: 'They might tap your link' },
+    { time: '21:30', title: "It's peak scroll time 📲", body: 'Drop your link on your story' },
   ],
-  frequencyDays: 3,
-  // Local time window, start inclusive and end exclusive, in whole hours.
-  // A start later than the end wraps past midnight (e.g. 20 → 2).
-  windowStartHour: 17,
-  windowEndHour: 21,
   // Used for users whose app has not sent its UTC offset yet.
-  fallbackUtcOffsetMinutes: 0,
+  fallbackUtcOffsetMinutes: DEFAULT_UTC_OFFSET_MINUTES,
   // 0 = remind everyone; N = only users with no reaction in the last N days.
   inactiveDays: 0,
 });
 
 function clampInt(value, min, max, fallback) {
-  const n = Number(value);
+  const n = Number(value ?? NaN);
   if (!Number.isFinite(n)) return fallback;
   return Math.min(Math.max(Math.round(n), min), max);
 }
 
-function roundOffset(minutes) {
-  const n = Number(minutes);
-  if (!Number.isFinite(n)) return null;
-  const rounded = Math.round(n / OFFSET_STEP) * OFFSET_STEP;
-  return Math.min(Math.max(rounded, MIN_OFFSET), MAX_OFFSET);
-}
-
-function cleanVariants(variants) {
-  if (!Array.isArray(variants)) return [];
-  return variants
-    .map((v) => ({
-      title: String(v?.title ?? '').trim().slice(0, LIMITS.titleMax),
-      body: String(v?.body ?? '').trim().slice(0, LIMITS.bodyMax),
+function cleanMessages(messages) {
+  return messages
+    .map((m) => ({
+      time: String(m?.time ?? ''),
+      title: String(m?.title ?? '').trim().slice(0, LIMITS.titleMax),
+      body: String(m?.body ?? '').trim().slice(0, LIMITS.bodyMax),
     }))
-    .filter((v) => v.title && v.body)
-    .slice(0, LIMITS.variantsMax);
+    .filter((m) => TIME_PATTERN.test(m.time) && m.title && m.body)
+    .slice(0, LIMITS.messagesMax)
+    .sort((a, b) => a.time.localeCompare(b.time));
 }
 
-/** Fills in defaults and clamps every value, so the job can trust it. */
+/**
+ * Fills in defaults and clamps every value, so the job can trust it. Settings
+ * saved before messages had their own times are replaced by the defaults.
+ */
 function normalizeSettings(raw) {
-  const s = raw || {};
   const d = DEFAULT_SETTINGS;
-  const variants = s.variants === undefined ? d.variants : cleanVariants(s.variants);
-  let start = clampInt(s.windowStartHour, 0, 23, d.windowStartHour);
-  let end = clampInt(s.windowEndHour, 1, 24, d.windowEndHour);
-  if (start === end % 24) {
-    start = d.windowStartHour;
-    end = d.windowEndHour;
-  }
+  const s = Array.isArray(raw?.messages) ? raw : d;
+  const offset = clampInt(s.fallbackUtcOffsetMinutes, MIN_OFFSET, MAX_OFFSET, d.fallbackUtcOffsetMinutes);
   return {
     enabled: s.enabled === true,
-    variants: variants.map((v) => ({ ...v })),
-    frequencyDays: clampInt(s.frequencyDays, 1, LIMITS.frequencyDaysMax, d.frequencyDays),
-    windowStartHour: start,
-    windowEndHour: end,
-    fallbackUtcOffsetMinutes: roundOffset(s.fallbackUtcOffsetMinutes) ?? d.fallbackUtcOffsetMinutes,
+    messages: cleanMessages(s.messages),
+    fallbackUtcOffsetMinutes: Math.round(offset / STEP) * STEP,
     inactiveDays: clampInt(s.inactiveDays, 0, LIMITS.inactiveDaysMax, d.inactiveDays),
   };
 }
 
-/** Whether a local minute-of-day (0–1439) falls inside the send window. */
-function isInWindow(localMinute, { windowStartHour, windowEndHour }) {
-  const start = windowStartHour * 60;
-  const end = windowEndHour * 60;
-  if (start < end) return localMinute >= start && localMinute < end;
-  return localMinute >= start || localMinute < end; // wraps past midnight
-}
-
-/** The UTC offsets (minutes) whose local time is inside the window at `now`. */
-function offsetsInWindow(now, settings) {
-  const utcMinute = now.getUTCHours() * 60 + now.getUTCMinutes();
-  const offsets = [];
-  for (let offset = MIN_OFFSET; offset <= MAX_OFFSET; offset += OFFSET_STEP) {
-    const local = (((utcMinute + offset) % 1440) + 1440) % 1440;
-    if (isInWindow(local, settings)) offsets.push(offset);
-  }
-  return offsets;
-}
-
-function reminderCutoff(now, settings) {
-  return new Date(now.getTime() - settings.frequencyDays * DAY_MS + FREQUENCY_SLACK_MS);
-}
-
-/** Matches users whose last reminder (if any) is older than the frequency. */
-function notRemindedSince(cutoff) {
-  return { $or: [{ lastReminderAt: null }, { lastReminderAt: { $lte: cutoff } }] };
-}
-
 /**
- * The MongoDB filter for users due a reminder at `now`, or null when nobody
- * can be (no time zone is inside the window). Reaction-based targeting is
- * applied separately (see filterInactive) because it needs another
- * collection.
+ * Which message each time zone is due at `now`: Map of UTC offset (minutes) →
+ * { message, dueAt }. Someone reminded at or after `dueAt` already got it.
  */
-function buildDueUserFilter(now, rawSettings) {
-  const settings = normalizeSettings(rawSettings);
-  const offsets = offsetsInWindow(now, settings);
-  const offsetClauses = [];
-  if (offsets.length) offsetClauses.push({ reminderUtcOffsetMinutes: { $in: offsets } });
-  if (offsets.includes(settings.fallbackUtcOffsetMinutes)) {
-    offsetClauses.push({ reminderUtcOffsetMinutes: null });
+function dueByOffset(now, settings) {
+  const slot = Math.floor(now.getTime() / (STEP * MINUTE_MS)) * STEP; // minutes since 1970
+  const due = new Map();
+  for (let offset = MIN_OFFSET; offset <= MAX_OFFSET; offset += STEP) {
+    const local = (((slot + offset) % DAY_MINUTES) + DAY_MINUTES) % DAY_MINUTES;
+    let best = null;
+    for (const message of settings.messages) {
+      const [hour, minute] = message.time.split(':').map(Number);
+      const late = (local - (hour * 60 + minute) + DAY_MINUTES) % DAY_MINUTES;
+      if (late <= CATCH_UP_MINUTES && (!best || late < best.late)) best = { message, late };
+    }
+    if (best) due.set(offset, { message: best.message, dueAt: new Date((slot - best.late) * MINUTE_MS) });
   }
-  if (!offsetClauses.length) return null;
+  return due;
+}
 
+function notRemindedSince(dueAt) {
+  return { $or: [{ lastReminderAt: null }, { lastReminderAt: { $lt: dueAt } }] };
+}
+
+/** The MongoDB filter for users due a reminder, given dueByOffset()'s result. */
+function buildDueUserFilter(now, settings, due) {
+  // Time zones due since the same moment share one clause.
+  const groups = new Map();
+  for (const [offset, { dueAt }] of due) {
+    const key = dueAt.getTime();
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(offset);
+    if (offset === settings.fallbackUtcOffsetMinutes) groups.get(key).push(null);
+  }
   const filter = {
     isBanned: { $ne: true },
     'notificationPrefs.reminders': { $ne: false },
     'deviceTokens.0': { $exists: true },
-    $and: [notRemindedSince(reminderCutoff(now, settings)), { $or: offsetClauses }],
+    $or: [...groups].map(([dueAt, offsets]) => ({
+      $and: [{ reminderUtcOffsetMinutes: { $in: offsets } }, notRemindedSince(new Date(dueAt))],
+    })),
   };
   if (settings.inactiveDays > 0) {
     // Accounts younger than the targeting period haven't been quiet that long.
@@ -151,19 +123,15 @@ function buildDueUserFilter(now, rawSettings) {
 }
 
 /** Drops users who received a reaction in the last `inactiveDays` days. */
-async function filterInactive(models, userIds, now, settings) {
-  if (!settings.inactiveDays || !userIds.length) return userIds;
+async function filterInactive(models, users, now, settings) {
+  if (!settings.inactiveDays || !users.length) return users;
   const since = new Date(now.getTime() - settings.inactiveDays * DAY_MS);
   const active = await models.Interaction.distinct('toUser', {
-    toUser: { $in: userIds },
+    toUser: { $in: users.map((u) => u._id) },
     createdAt: { $gt: since },
   });
   const activeSet = new Set(active.map(String));
-  return userIds.filter((id) => !activeSet.has(String(id)));
-}
-
-function pickVariant(variants, random = Math.random) {
-  return variants[Math.floor(random() * variants.length) % variants.length];
+  return users.filter((u) => !activeSet.has(String(u._id)));
 }
 
 async function mapLimit(items, limit, fn) {
@@ -194,7 +162,7 @@ async function updateSettings(input, models = defaultModels()) {
     if (input[key] !== undefined) merged[key] = input[key];
   }
   const settings = normalizeSettings(merged);
-  if (settings.enabled && !settings.variants.length) {
+  if (settings.enabled && !settings.messages.length) {
     throw new ApiError(400, 'Add at least one message before turning reminders on.');
   }
   await models.AppConfig.findOneAndUpdate(
@@ -208,18 +176,16 @@ async function updateSettings(input, models = defaultModels()) {
 // ── The job ──────────────────────────────────────────────────────────────────
 
 /**
- * Sends one reminder to every user due one right now. Safe to run twice or
- * concurrently: each user is claimed with an atomic update of
+ * Sends every user the message whose local time has just come. Safe to run
+ * twice or concurrently: each user is claimed with an atomic update of
  * `lastReminderAt` before the push goes out, so a second run finds nobody.
  */
 async function runReminders(options = {}) {
   const {
     now = new Date(),
-    batchSize = 200,
-    maxUsers = 2000,
+    batchSize = 500,
     timeBudgetMs = 45000,
-    concurrency = 10,
-    random = Math.random,
+    concurrency = 20,
     models = defaultModels(),
     push = pushService,
     trigger = 'schedule',
@@ -228,17 +194,16 @@ async function runReminders(options = {}) {
   const result = { trigger, at: now, considered: 0, skippedActive: 0, claimed: 0, sent: 0, stoppedEarly: false, skipped: null };
 
   const { settings } = await getSettings(models);
+  const due = dueByOffset(now, settings);
   if (!settings.enabled) result.skipped = 'disabled';
-  else if (!settings.variants.length) result.skipped = 'no_messages';
+  else if (!settings.messages.length) result.skipped = 'no_messages';
   else if (push.isConfigured && !push.isConfigured()) result.skipped = 'push_not_configured';
+  else if (!due.size) result.skipped = 'nothing_due';
 
-  const filter = result.skipped ? null : buildDueUserFilter(now, settings);
-  if (!result.skipped && !filter) result.skipped = 'outside_window';
-
-  if (filter) {
-    const cutoff = reminderCutoff(now, settings);
+  if (!result.skipped) {
+    const filter = buildDueUserFilter(now, settings, due);
     let lastId = null;
-    while (result.claimed < maxUsers) {
+    for (;;) {
       if (Date.now() - startedAt > timeBudgetMs) {
         result.stoppedEarly = true;
         break;
@@ -246,34 +211,33 @@ async function runReminders(options = {}) {
       const page = await models.User.find(lastId ? { ...filter, _id: { $gt: lastId } } : filter)
         .sort({ _id: 1 })
         .limit(batchSize)
-        .select('_id')
+        .select('_id reminderUtcOffsetMinutes')
         .lean();
       if (!page.length) break;
       lastId = page[page.length - 1]._id;
       result.considered += page.length;
 
-      const ids = page.map((u) => u._id);
-      const due = await filterInactive(models, ids, now, settings);
-      result.skippedActive += ids.length - due.length;
+      const users = await filterInactive(models, page, now, settings);
+      result.skippedActive += page.length - users.length;
 
-      await mapLimit(due.slice(0, maxUsers - result.claimed), concurrency, async (userId) => {
+      await mapLimit(users, concurrency, async (user) => {
+        const { message, dueAt } = due.get(user.reminderUtcOffsetMinutes ?? settings.fallbackUtcOffsetMinutes);
         // The claim re-checks the conditions that may have changed since the
         // page was read, and wins for exactly one concurrent run.
         const claim = await models.User.updateOne(
           {
-            _id: userId,
+            _id: user._id,
             isBanned: { $ne: true },
             'notificationPrefs.reminders': { $ne: false },
-            ...notRemindedSince(cutoff),
+            ...notRemindedSince(dueAt),
           },
           { $set: { lastReminderAt: now } }
         );
         if (claim.modifiedCount !== 1) return;
         result.claimed += 1;
-        const variant = pickVariant(settings.variants, random);
-        const sent = await push.sendToUser(userId, {
-          title: variant.title,
-          body: variant.body,
+        const sent = await push.sendToUser(user._id, {
+          title: message.title,
+          body: message.body,
           data: { type: 'reminder' },
         });
         if (sent) result.sent += 1;
@@ -283,11 +247,14 @@ async function runReminders(options = {}) {
   }
 
   result.durationMs = Date.now() - startedAt;
-  await models.AppConfig.updateOne(
-    {},
-    { $set: { remindersLastRun: { ...result, at: now } } },
-    { upsert: true }
-  ).catch((error) => logger.error('[Reminders] Could not record the run', { message: error.message }));
+  // Most quarter-hourly runs have nobody to remind; keep the last useful one.
+  if (trigger !== 'schedule' || result.claimed || (result.skipped && result.skipped !== 'nothing_due')) {
+    await models.AppConfig.updateOne(
+      {},
+      { $set: { remindersLastRun: { ...result, at: now } } },
+      { upsert: true }
+    ).catch((error) => logger.error('[Reminders] Could not record the run', { message: error.message }));
+  }
   logger.info('[Reminders] Run finished', result);
   return result;
 }
@@ -299,11 +266,9 @@ function defaultModels() {
 module.exports = {
   DEFAULT_SETTINGS,
   LIMITS,
+  TIME_PATTERN,
   normalizeSettings,
-  roundOffset,
-  isInWindow,
-  offsetsInWindow,
-  buildDueUserFilter,
+  dueByOffset,
   getSettings,
   updateSettings,
   runReminders,

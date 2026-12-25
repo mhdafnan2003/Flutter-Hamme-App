@@ -7,6 +7,7 @@ const { voteBlockedError, linkPausedError } = require('../utils/safety');
 const crypto = require('crypto');
 const appConfigService = require('./appConfigService');
 const blockService = require('./blockService');
+const notificationTextService = require('./notificationTextService');
 const pushService = require('./pushService');
 const env = require('../config/env');
 const { hasProAccess, comparePriorityVotes } = require('../utils/proEntitlement');
@@ -20,7 +21,7 @@ const PENDING_TTL_MS = pendingTtlSeconds * 1000;
 // After the voter taps Reveal: time to install the app and create an account.
 const REVEAL_EXTEND_MS = 24 * 60 * 60 * 1000;
 // A web vote shows up at once. Only its push waits a moment, so that a voter who
-// already has the app (which opens by itself) is announced by name, once.
+// already has the app (which opens by itself) is announced once.
 const ANONYMOUS_PUSH_DELAY_MS = 8 * 1000;
 const VISIBLE_MATCH_WINDOW_MS = 24 * 60 * 60 * 1000;
 const INTERACTION_COOLDOWN_MS = 24 * 60 * 60 * 1000;
@@ -188,15 +189,18 @@ function serializeAnonymousMatch(interaction) {
 
 const pendingAnonymousPushTimers = new Map();
 
-/** Pushes to the poll creator (`toUser`) whenever anyone votes. `fromUser` is null for anonymous votes. */
-async function notifyVote({ toUserId, fromUser }) {
+/**
+ * Pushes to the poll creator (`toUser`) whenever anyone votes. The text never
+ * says who voted (no name, no photo); that is what opening the app is for.
+ */
+async function notifyVote({ toUserId, type, createdAt }) {
   try {
-    const voterName = fromUser?.username || fromUser?.name || null;
+    const text = await notificationTextService.textForVote({ toUserId, type, votedAt: createdAt });
     await pushService.sendToUser(toUserId, {
-      title: 'New vote!',
-      body: voterName ? `${voterName} voted on your poll` : 'Someone voted on your poll',
-      imageUrl: fromUser?.profileImageUrl || null,
+      title: text?.title,
+      body: text?.body,
       data: { type: 'vote' },
+      silent: !text,
     });
   } catch (error) {
     console.error('[Push] notifyVote failed', error);
@@ -206,7 +210,7 @@ async function notifyVote({ toUserId, fromUser }) {
 /**
  * Schedules the "someone voted" push for an anonymous web vote, a few seconds
  * after the vote (ANONYMOUS_PUSH_DELAY_MS). By then the vote may already carry
- * the name of a voter whose installed app opened; the push then says so.
+ * the name of a voter whose installed app opened, so the opened card shows it.
  */
 function scheduleAnonymousVoteNotification({ toUserId, pendingToken, delayMs = ANONYMOUS_PUSH_DELAY_MS }) {
   if (!pendingToken) return;
@@ -224,14 +228,7 @@ function scheduleAnonymousVoteNotification({ toUserId, pendingToken, delayMs = A
       // No push for a vote the recipient hid or whose voter they blocked
       // in the meantime.
       if (!(await blockService.recipientStillWantsVote(interaction))) return;
-      if (interaction.fromUser) {
-        const fromUser = await User.findById(interaction.fromUser).select(
-          'username name profileImageUrl'
-        );
-        await notifyVote({ toUserId, fromUser });
-      } else {
-        await notifyVote({ toUserId, fromUser: null });
-      }
+      await notifyVote({ toUserId, type: interaction.type, createdAt: interaction.createdAt });
     } catch (err) {
       console.error('[Push] Delayed anonymous vote notification failed:', err);
     }
@@ -248,27 +245,24 @@ function cancelAnonymousVoteNotification(pendingToken) {
 }
 
 /**
- * Pushes "it's a match" to both sides of a newly created/updated Match doc
+ * Pushes "it's mutual" (without saying who) to both sides of a newly created/updated Match doc
  * (userA/userB populated), except `skipUserId` — the user whose vote created
  * the match already sees the celebration in the app.
  */
 async function notifyMatch(match, { skipUserId = null } = {}) {
   if (!match) return;
   try {
-    const pairs = [
-      [match.userA, match.userB],
-      [match.userB, match.userA],
-    ].filter(
-      ([recipient]) =>
-        !skipUserId || recipient.id.toString() !== skipUserId.toString()
+    const text = await notificationTextService.textForMatch();
+    const recipients = [match.userA, match.userB].filter(
+      (recipient) => !skipUserId || recipient.id.toString() !== skipUserId.toString()
     );
     await Promise.all(
-      pairs.map(([recipient, other]) =>
+      recipients.map((recipient) =>
         pushService.sendToUser(recipient.id, {
-          title: "It's a match! 🎉",
-          body: `You and ${other.username || other.name} matched!`,
-          imageUrl: other.profileImageUrl || null,
+          title: text?.title,
+          body: text?.body,
           data: { type: 'match', matchId: match.id },
+          silent: !text,
         })
       )
     );
@@ -303,9 +297,6 @@ async function createInteraction({ fromUserId, shareCode, type }) {
     type: normalizedType,
   });
 
-  const fromUser = await User.findById(fromUserId).select('username name profileImageUrl');
-  await notifyVote({ toUserId: targetUser.id, fromUser });
-
   const reciprocal = await Interaction.findOne({
     fromUser: targetUser.id,
     toUser: fromUserId,
@@ -337,6 +328,8 @@ async function createInteraction({ fromUserId, shareCode, type }) {
     ).populate('userA userB', MATCHED_USER_FIELDS);
 
     await notifyMatch(match);
+  } else {
+    await notifyVote({ toUserId: targetUser.id, type: normalizedType, createdAt: interaction.createdAt });
   }
 
   return {
@@ -543,7 +536,11 @@ async function createAnonymousResponse({
   const fromUser = fromUserResult.value;
 
   if (fromUser) {
-    await notifyVote({ toUserId: targetUser.id, fromUser });
+    await notifyVote({
+      toUserId: targetUser.id,
+      type: normalizedType,
+      createdAt: interactionResult.value.createdAt,
+    });
   } else {
     scheduleAnonymousVoteNotification({
       toUserId: targetUser.id,
@@ -613,9 +610,6 @@ async function createInteractionByTargetId({
     });
   if (!interaction) throw new ApiError(409, 'This answer changed. Reload the poll and try again.');
 
-  const fromUser = await User.findById(fromUserId).select('username name profileImageUrl');
-  if (!rewindInteraction) await notifyVote({ toUserId: targetUser.id, fromUser });
-
   const reciprocal = await Interaction.findOne({
     fromUser: targetUser.id,
     toUser: fromUserId,
@@ -646,6 +640,8 @@ async function createInteractionByTargetId({
     ).populate('userA userB', MATCHED_USER_FIELDS);
 
     await notifyMatch(match, { skipUserId: fromUserId });
+  } else if (!rewindInteraction) {
+    await notifyVote({ toUserId: targetUser.id, type: normalizedType, createdAt: interaction.createdAt });
   }
 
   // Must await so the DB write completes before the response is sent.
@@ -783,7 +779,7 @@ async function createAnonymousInteraction({ targetUserId, type, source = 'web' }
     metadata: { source, anonymous: true },
   });
 
-  await notifyVote({ toUserId: targetUser.id, fromUser: null });
+  await notifyVote({ toUserId: targetUser.id, type: normalizedType, createdAt: interaction.createdAt });
 
   return {
     interaction: interaction.toJSON(),
@@ -1133,7 +1129,11 @@ async function createNamedPollFromAnonymous({ anonymousVote, token, voter }) {
       : {}),
   });
   if (await blockService.recipientStillWantsVote(namedVote)) {
-    await notifyVote({ toUserId: anonymousVote.toUser, fromUser: voter });
+    await notifyVote({
+      toUserId: anonymousVote.toUser,
+      type: namedVote.type,
+      createdAt: namedVote.createdAt,
+    });
   }
 }
 
@@ -1290,13 +1290,13 @@ async function finalizePendingInteraction({ token, currentUserId }) {
       type: pending.type,
       enforceCardLimit: false,
     });
-    // A push still waiting reads the name when it fires. If it already went out
-    // as anonymous, tell the creator who it was.
+    // The creator was, or will be, told about this vote. If that already
+    // happened, only refresh an open app so that the card gets the name.
     if (
       !pendingAnonymousPushTimers.has(token) &&
       (await blockService.recipientStillWantsVote(existingAnonymous))
     ) {
-      await notifyVote({ toUserId: pending.targetUserId, fromUser: voter });
+      await pushService.sendToUser(pending.targetUserId, { data: { type: 'vote' }, silent: true });
     }
   } else {
     // Backward compatibility for records created before pendingToken metadata existed.
