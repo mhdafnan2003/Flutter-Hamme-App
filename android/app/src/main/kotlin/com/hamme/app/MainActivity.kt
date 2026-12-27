@@ -4,6 +4,8 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import android.util.Log
 import androidx.core.content.FileProvider
 import io.flutter.embedding.engine.FlutterEngine
@@ -15,6 +17,7 @@ import java.io.File
 class MainActivity : FlutterActivity() {
     companion object {
         private const val CHANNEL = "hamme/share_story"
+        private const val NOTIFICATIONS_CHANNEL = "hamme/notifications"
         private const val INSTAGRAM_PACKAGE = "com.instagram.android"
         private const val TAG = "HammeStoryShare"
         private const val SNAP_CLIENT_ID_KEY = "com.hamme.app.SNAP_CLIENT_ID"
@@ -53,6 +56,38 @@ class MainActivity : FlutterActivity() {
                     result.success(isPackageInstalled("com.snapchat.android"))
                 }
                 else -> result.notImplemented()
+            }
+        }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, NOTIFICATIONS_CHANNEL).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "openSettings" -> openNotificationSettings(result)
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    // Hamme's notification page in the phone settings, or its app page on
+    // phones that have no such page.
+    private fun openNotificationSettings(result: MethodChannel.Result) {
+        val appPage = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", packageName, null)
+        )
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        } else {
+            appPage
+        }
+        try {
+            startActivity(intent)
+            result.success(null)
+        } catch (_: Exception) {
+            try {
+                startActivity(appPage)
+                result.success(null)
+            } catch (e: Exception) {
+                result.error("OPEN_FAILED", e.message, null)
             }
         }
     }

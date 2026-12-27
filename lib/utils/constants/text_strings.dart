@@ -107,4 +107,19 @@ class TTexts {
   static const String playEmptySubtitle =
       "Share your link to get reactions \nin your inbox!";
   static const String getNewReactions = "Get new reactions";
+
+  // -- Notifications
+  static const String notificationPromptTitle =
+      'Allow notifications to get notified when…';
+  static const List<String> notificationPromptItems = [
+    'Someone reacts to you\nFriend🤝 Crush❤️ Frenemy😈',
+    'It’s a Mutual match👀',
+    'Your plays are back⚡\nNew rounds are Unlocked🔓',
+  ];
+  static const String notificationPromptAllow = 'Allow';
+  static const String turnOnNotifications = 'Turn on Notifications';
+  static const String turnOnNotificationsMatches =
+      'Get notified when you get new matches';
+  static const String turnOnNotificationsReactions =
+      'Get notified when you get new reactions';
 }

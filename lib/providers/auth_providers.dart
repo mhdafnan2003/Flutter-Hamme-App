@@ -18,6 +18,7 @@ import '../features/profile/data/datasources/profile_remote_data_source.dart';
 import '../models/app_user.dart';
 import '../models/auth_session.dart';
 import 'api_providers.dart';
+import 'notification_permission_providers.dart';
 import 'deferred_interaction_provider.dart';
 import 'onboarding_providers.dart';
 import 'push_notification_providers.dart';
@@ -256,6 +257,7 @@ class AuthController extends AsyncNotifier<AuthSession?> {
     ref.read(onboardingProfileImageProvider.notifier).state = null;
     await ref.read(onboardingCompletionProvider.notifier).reset();
     await ref.read(shareTutorialCompletionProvider.notifier).reset();
+    await NotificationPromptHistory.clear();
     ref.read(deferredInteractionTokenProvider.notifier).state = null;
     ref.read(deferredShareCodeProvider.notifier).state = null;
     ref.read(deferredInteractionTypeProvider.notifier).state = null;

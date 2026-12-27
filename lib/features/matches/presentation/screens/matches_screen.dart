@@ -12,7 +12,9 @@ import 'package:hamme_app/providers/onboarding_providers.dart';
 import 'package:hamme_app/providers/safety_providers.dart';
 import 'package:hamme_app/utils/constants/colors.dart';
 import 'package:hamme_app/utils/constants/fonts.dart';
+import 'package:hamme_app/utils/constants/text_strings.dart';
 import 'package:hamme_app/utils/popups/app_snack_bar.dart';
+import 'package:hamme_app/features/notifications/presentation/widgets/turn_on_notifications_banner.dart';
 import 'package:hamme_app/features/shared/presentation/widgets/get_new_reactions_button.dart';
 import 'package:hamme_app/features/shared/presentation/widgets/hamme_top_bar.dart';
 
@@ -113,6 +115,11 @@ class _MatchesScreenState extends ConsumerState<MatchesScreen> {
               ),
 
               const SizedBox(height: 16),
+
+              const TurnOnNotificationsBanner(
+                subtitle: TTexts.turnOnNotificationsMatches,
+                margin: EdgeInsets.fromLTRB(20, 15, 20, 0),
+              ),
 
               // ── Match List ────────────────────────────────────────────────
               Expanded(

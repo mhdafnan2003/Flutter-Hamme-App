@@ -13,7 +13,9 @@ import '../../../../providers/onboarding_providers.dart';
 import '../../../../routes/route_paths.dart';
 import '../../../../utils/constants/colors.dart';
 import '../../../../utils/constants/fonts.dart';
+import '../../../../utils/constants/text_strings.dart';
 import '../../../../utils/popups/app_snack_bar.dart';
+import '../../../notifications/presentation/widgets/turn_on_notifications_banner.dart';
 import '../../../settings/presentation/widgets/delete_account_dialog.dart';
 import '../../../settings/presentation/widgets/settings_page_scaffold.dart';
 import '../utils/change_profile_photo.dart';
@@ -122,6 +124,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     const _ProfileHeader(),
                     const SizedBox(height: 24),
                     const Center(child: _FollowOnInstagramButton()),
+                    TurnOnNotificationsBanner(
+                      subtitle: TTexts.turnOnNotificationsReactions,
+                      margin: const EdgeInsets.only(top: 24),
+                      color: SettingsColors.card(context),
+                      textColor: SettingsColors.text(context),
+                    ),
                     const SizedBox(height: 32),
                     SettingsSection(
                       title: 'Settings',

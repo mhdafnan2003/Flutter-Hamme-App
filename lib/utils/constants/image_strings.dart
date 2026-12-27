@@ -37,6 +37,8 @@ class TImages {
   static const String emojiAlert = "assets/icons/emoji_alert.png";
   static const String emojiMonkey = "assets/icons/emoji_monkey.png";
 
+  static const String notificationBell = "assets/images/notification_bell.png";
+
   // -- Category Icons
   static const String sportIcon =
       "assets/icons/categories/icons8-bowling-64.png";

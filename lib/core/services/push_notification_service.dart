@@ -23,7 +23,7 @@ import 'api_service.dart';
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {}
 
-/// Requests permission, registers this device's FCM token with the backend,
+/// Registers this device's FCM token with the backend,
 /// and shows/handles notifications for votes and matches (see
 /// `interactionService.js` on the backend for what triggers them) and for
 /// "Reminders to post" (`reminderService.js`).
@@ -58,7 +58,8 @@ class PushNotificationService {
   bool _initialized = false;
 
   /// Sets up local-notification display and message listeners. Safe to call
-  /// once at app startup regardless of auth state.
+  /// once at app startup regardless of auth state. Asking for the permission
+  /// is up to `NotificationPermissionController`.
   Future<void> initialize() async {
     if (_initialized) return;
     _initialized = true;
@@ -68,12 +69,6 @@ class PushNotificationService {
           AndroidFlutterLocalNotificationsPlugin
         >()
         ?.createNotificationChannel(_androidChannel);
-
-    await _localNotifications
-        .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin
-        >()
-        ?.requestNotificationsPermission();
 
     await _localNotifications.initialize(
       const InitializationSettings(
@@ -88,12 +83,6 @@ class PushNotificationService {
         final payload = response.payload;
         _navigateToTarget(payload);
       },
-    );
-
-    await FirebaseMessaging.instance.requestPermission(
-      alert: true,
-      badge: true,
-      sound: true,
     );
 
     await FirebaseMessaging.instance.setForegroundNotificationPresentationOptions(

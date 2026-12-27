@@ -22,6 +22,33 @@ import UIKit
       )
       channel.setMethodCallHandler(handleShareStory)
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "HammeNotifications") {
+      let channel = FlutterMethodChannel(
+        name: "hamme/notifications",
+        binaryMessenger: registrar.messenger()
+      )
+      channel.setMethodCallHandler(handleNotifications)
+    }
+  }
+
+  private func handleNotifications(call: FlutterMethodCall, result: @escaping FlutterResult) {
+    guard call.method == "openSettings" else {
+      result(FlutterMethodNotImplemented)
+      return
+    }
+    // iOS 16 can open Hamme's notification page itself; older versions open
+    // Hamme's page in Settings.
+    let address: String
+    if #available(iOS 16.0, *) {
+      address = UIApplication.openNotificationSettingsURLString
+    } else {
+      address = UIApplication.openSettingsURLString
+    }
+    guard let url = URL(string: address) else {
+      result(FlutterError(code: "OPEN_FAILED", message: nil, details: nil))
+      return
+    }
+    UIApplication.shared.open(url, options: [:]) { _ in result(nil) }
   }
 
   private func handleShareStory(call: FlutterMethodCall, result: @escaping FlutterResult) {

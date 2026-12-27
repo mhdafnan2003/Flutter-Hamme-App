@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:hamme_app/features/notifications/presentation/widgets/notification_prompt_host.dart';
 import 'package:hamme_app/providers/interaction_providers.dart';
 import 'package:hamme_app/providers/push_data_refresh_provider.dart';
 import 'package:hamme_app/providers/settings_providers.dart';
@@ -42,13 +43,16 @@ class MainShell extends ConsumerWidget {
       orElse: () => null,
     );
 
-    return Scaffold(
-      backgroundColor: TColors.white,
-      body: navigationShell,
-      bottomNavigationBar: HammeBottomNavBar(
-        currentIndex: navigationShell.currentIndex,
-        playBadgeCount: playCount,
-        onTap: _onTap,
+    return NotificationPromptHost(
+      onShareTab: navigationShell.currentIndex == 0,
+      child: Scaffold(
+        backgroundColor: TColors.white,
+        body: navigationShell,
+        bottomNavigationBar: HammeBottomNavBar(
+          currentIndex: navigationShell.currentIndex,
+          playBadgeCount: playCount,
+          onTap: _onTap,
+        ),
       ),
     );
   }
