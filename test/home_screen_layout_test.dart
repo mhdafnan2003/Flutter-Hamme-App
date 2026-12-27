@@ -95,37 +95,24 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('shows the saved social handle without a duplicate prefix', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues({
-      'onboarding_name': 'Taylor',
-      'onboarding_username': '@taylor',
-      'onboarding_social_platform': TTexts.socialSnapchat,
-    });
-    await pumpHome(tester, const Size(393, 852));
-    expect(find.text('@taylor'), findsOneWidget);
-    expect(find.text('Taylor'), findsOneWidget);
-    final name = tester.getRect(find.text('Taylor'));
-    final handle = tester.getRect(find.text('@taylor'));
-    expect(name.height, closeTo(27, 0.1));
-    expect(handle.height, closeTo(16, 0.1));
-    expect(handle.top, closeTo(name.bottom, 0.1));
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('hides the username Hamme made up for a skipped handle', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues({
-      'onboarding_name': 'Taylor',
-      'onboarding_username': 'user1798383694904',
-      'onboarding_social_platform': '',
-    });
-    await pumpHome(tester, const Size(393, 852));
-    expect(find.text('Taylor'), findsOneWidget);
-    expect(find.textContaining('user1798383694904'), findsNothing);
-    expect(tester.takeException(), isNull);
+  testWidgets('shows only the name on the card, no @ row', (tester) async {
+    for (final platform in [
+      TTexts.socialInstagram,
+      TTexts.socialSnapchat,
+      '', // Skipped: the username is one Hamme made up.
+    ]) {
+      SharedPreferences.setMockInitialValues({
+        'onboarding_name': 'Taylor',
+        'onboarding_username': 'taylor.ig',
+        'onboarding_social_platform': platform,
+      });
+      await tester.pumpWidget(const SizedBox());
+      await pumpHome(tester, const Size(393, 852));
+      expect(find.text('Taylor'), findsOneWidget);
+      expect(find.textContaining('taylor.ig'), findsNothing);
+      expect(find.textContaining('@'), findsNothing);
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('shows no social icon on the photo', (tester) async {
@@ -135,7 +122,7 @@ void main() {
       'onboarding_social_platform': TTexts.socialInstagram,
     });
     await pumpHome(tester, const Size(393, 852));
-    expect(find.text('@taylor'), findsOneWidget);
+    expect(find.text('Taylor'), findsOneWidget);
     for (final icon in [TImages.instagramIcon, TImages.snapchatIcon]) {
       expect(
         find.byWidgetPredicate(
