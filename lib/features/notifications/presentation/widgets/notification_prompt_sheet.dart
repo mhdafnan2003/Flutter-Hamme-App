@@ -4,6 +4,7 @@ import '../../../../core/widgets/gradient_button.dart';
 import '../../../../utils/constants/fonts.dart';
 import '../../../../utils/constants/image_strings.dart';
 import '../../../../utils/constants/text_strings.dart';
+import '../../../shared/presentation/widgets/attention_effects.dart';
 
 /// Raises the "Allow notifications" sheet from the bottom. True when the user
 /// taps Allow, null when they close it.
@@ -93,10 +94,13 @@ class NotificationPromptSheet extends StatelessWidget {
           const SizedBox(height: 30),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: GradientButton(
-              label: TTexts.notificationPromptAllow,
-              fontSize: 20,
-              onTap: () => Navigator.of(context).pop(true),
+            child: PopShimmerEffect(
+              borderRadius: BorderRadius.circular(40),
+              child: GradientButton(
+                label: TTexts.notificationPromptAllow,
+                fontSize: 20,
+                onTap: () => Navigator.of(context).pop(true),
+              ),
             ),
           ),
         ],

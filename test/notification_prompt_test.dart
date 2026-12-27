@@ -16,6 +16,7 @@ import 'package:hamme_app/features/notifications/presentation/widgets/notificati
 import 'package:hamme_app/features/notifications/presentation/widgets/notification_prompt_sheet.dart';
 import 'package:hamme_app/features/profile/presentation/screens/profile_screen.dart';
 import 'package:hamme_app/features/shared/presentation/widgets/hamme_bottom_nav_bar.dart';
+import 'package:hamme_app/features/shared/presentation/widgets/attention_effects.dart';
 import 'package:hamme_app/models/app_user.dart';
 import 'package:hamme_app/models/match_record.dart';
 import 'package:hamme_app/models/interaction_type.dart';
@@ -206,6 +207,13 @@ void main() {
     expect(circle.top, closeTo(235, 2));
     final allow = tester.getRect(find.text('Allow'));
     expect(allow.center.dy, closeTo(763, 3));
+    expect(
+      find.ancestor(
+        of: find.text('Allow'),
+        matching: find.byType(PopShimmerEffect),
+      ),
+      findsOneWidget,
+    );
     expect(phone.questions, 0);
     expect(tester.takeException(), isNull);
     await render(tester, 'sheet');
