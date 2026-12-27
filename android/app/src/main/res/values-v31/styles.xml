@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Android 12+ ignores windowBackground for the launch splash and uses
-         these instead (Dark Mode off). Plain splash purple with no icon: the
+         these instead. Plain splash purple with no icon: the
          system crops any icon to a circle, so the Hamme wordmark is left to
          the Flutter SplashScreen, which uses the same purple. -->
     <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">

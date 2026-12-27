@@ -3,6 +3,8 @@ import 'dart:typed_data';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hamme_app/core/utils/social_launcher.dart';
+import 'package:hamme_app/providers/auth_providers.dart';
 import 'package:hamme_app/providers/onboarding_providers.dart';
 import 'package:hamme_app/features/profile/presentation/utils/change_profile_photo.dart';
 import 'package:hamme_app/utils/constants/colors.dart';
@@ -32,8 +34,18 @@ class _HomeProfileCardState extends ConsumerState<HomeProfileCard> {
             ? draft.name!.trim()
             : TTexts.homeProfileName;
     final profileImageUrl = draft.profileImageUrl;
-    final username = draft.username?.trim();
-    final hasUsername = username != null && username.isNotEmpty;
+    // Their Instagram or Snapchat name. Someone who skipped that step only has
+    // the username Hamme made up, which stays hidden.
+    final user = ref.watch(authControllerProvider).valueOrNull?.user;
+    final accounts =
+        user != null
+            ? SocialAccounts.of(user)
+            : SocialAccounts(
+              instagram:
+                  (draft.socialPlatform ?? '').isEmpty ? null : draft.username,
+            );
+    final platform = accounts.preferred;
+    final hasHandle = platform != null;
     final hasProfileImage =
         profileImageUrl != null && profileImageUrl.isNotEmpty;
     // During onboarding, show the image the user just selected immediately.
@@ -74,7 +86,7 @@ class _HomeProfileCardState extends ConsumerState<HomeProfileCard> {
                 child: Align(
                   alignment: Alignment.bottomCenter,
                   child: Padding(
-                    padding: EdgeInsets.only(bottom: hasUsername ? 12 : 24),
+                    padding: EdgeInsets.only(bottom: hasHandle ? 12 : 24),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -91,9 +103,9 @@ class _HomeProfileCardState extends ConsumerState<HomeProfileCard> {
                             color: TColors.white,
                           ),
                         ),
-                        if (hasUsername)
+                        if (hasHandle)
                           Text(
-                            username.startsWith('@') ? username : '@$username',
+                            '@${accounts.handle(platform)}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(

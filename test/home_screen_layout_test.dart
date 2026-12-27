@@ -101,6 +101,7 @@ void main() {
     SharedPreferences.setMockInitialValues({
       'onboarding_name': 'Taylor',
       'onboarding_username': '@taylor',
+      'onboarding_social_platform': TTexts.socialSnapchat,
     });
     await pumpHome(tester, const Size(393, 852));
     expect(find.text('@taylor'), findsOneWidget);
@@ -110,6 +111,20 @@ void main() {
     expect(name.height, closeTo(27, 0.1));
     expect(handle.height, closeTo(16, 0.1));
     expect(handle.top, closeTo(name.bottom, 0.1));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('hides the username Hamme made up for a skipped handle', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'onboarding_name': 'Taylor',
+      'onboarding_username': 'user1798383694904',
+      'onboarding_social_platform': '',
+    });
+    await pumpHome(tester, const Size(393, 852));
+    expect(find.text('Taylor'), findsOneWidget);
+    expect(find.textContaining('user1798383694904'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

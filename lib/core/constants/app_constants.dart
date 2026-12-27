@@ -62,11 +62,17 @@ final class AppConstants {
   static bool get showDeveloperLogoutButton =>
       !kReleaseMode && dotenv.env['SHOW_DEV_LOGOUT_BUTTON'] == 'true';
 
-  /// The poll link as people see, copy and share it, e.g.
-  /// "hamme.app/u/govind4k7". The site moves it to its https://www address.
+  /// The poll link as shown in the app, e.g. "hamme.app/u/govind4k7". Copy and
+  /// share [buildUserCopyLink] instead.
   static String buildUserShareLink(String? shareCode) => buildUserShareUrl(
     shareCode,
   ).replaceFirst(RegExp(r'^https?://(www\.)?'), '');
+
+  /// The poll link to copy and share, e.g. "https://hamme.app/u/govind4k7".
+  /// Without https:// Snapchat takes a pasted link for a Google search. The
+  /// site moves it to its www address.
+  static String buildUserCopyLink(String? shareCode) =>
+      buildUserShareUrl(shareCode).replaceFirst('://www.', '://');
 
   /// The full poll address, for code that needs a complete URL.
   static String buildUserShareUrl(String? shareCode) {

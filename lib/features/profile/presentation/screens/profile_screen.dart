@@ -127,8 +127,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     TurnOnNotificationsBanner(
                       subtitle: TTexts.turnOnNotificationsReactions,
                       margin: const EdgeInsets.only(top: 24),
-                      color: SettingsColors.card(context),
-                      textColor: SettingsColors.text(context),
+                      color: SettingsColors.card,
+                      textColor: SettingsColors.text,
                     ),
                     const SizedBox(height: 32),
                     SettingsSection(
@@ -285,7 +285,7 @@ class _ProfileHeader extends ConsumerWidget {
             ? user!.avatarUrl
             : draft?.profileImageUrl;
     final hasPhoto = photoUrl != null && photoUrl.isNotEmpty;
-    final textColor = SettingsColors.text(context);
+    final textColor = SettingsColors.text;
 
     return Column(
       children: [
@@ -305,7 +305,7 @@ class _ProfileHeader extends ConsumerWidget {
                     height: _photoSize,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: SettingsColors.card(context),
+                      color: SettingsColors.card,
                     ),
                     clipBehavior: Clip.antiAlias,
                     child:

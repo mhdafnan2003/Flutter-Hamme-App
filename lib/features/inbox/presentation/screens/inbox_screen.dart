@@ -79,7 +79,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       // 3. Prepare share link
       final session = ref.read(authControllerProvider).value;
       final shareCode = session?.user.shareCode;
-      final shareLink = AppConstants.buildUserShareLink(shareCode);
+      final shareLink = AppConstants.buildUserCopyLink(shareCode);
       final shareUrl = AppConstants.buildUserShareUrl(shareCode);
 
       // Auto-copy share link to clipboard so user can paste into link sticker

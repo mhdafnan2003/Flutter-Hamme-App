@@ -36,7 +36,7 @@ class PauseLinkScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final paused = ref.watch(linkPauseProvider);
-    final textColor = SettingsColors.text(context);
+    final textColor = SettingsColors.text;
 
     return SettingsPageScaffold(
       title: 'Pause my link',
@@ -48,7 +48,7 @@ class PauseLinkScreen extends ConsumerWidget {
               width: 92,
               height: 92,
               decoration: BoxDecoration(
-                color: SettingsColors.card(context),
+                color: SettingsColors.card,
                 shape: BoxShape.circle,
               ),
               alignment: Alignment.center,
@@ -90,7 +90,7 @@ class PauseLinkScreen extends ConsumerWidget {
             constraints: const BoxConstraints(minHeight: 60),
             padding: const EdgeInsets.fromLTRB(27, 6, 12, 6),
             decoration: BoxDecoration(
-              color: SettingsColors.card(context),
+              color: SettingsColors.card,
               borderRadius: BorderRadius.circular(20),
             ),
             child: Row(

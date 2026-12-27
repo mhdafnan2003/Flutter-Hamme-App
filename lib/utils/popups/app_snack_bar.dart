@@ -33,7 +33,6 @@ class AppSnackBar {
     Duration duration = const Duration(seconds: 3),
   }) {
     if (messenger == null || !messenger.mounted) return;
-    final isDark = Theme.of(messenger.context).brightness == Brightness.dark;
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -44,7 +43,7 @@ class AppSnackBar {
           padding: EdgeInsets.zero,
           margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           duration: duration,
-          content: _Toast(message: message, type: type, isDark: isDark),
+          content: _Toast(message: message, type: type),
         ),
       );
   }
@@ -54,12 +53,10 @@ class _Toast extends StatelessWidget {
   const _Toast({
     required this.message,
     required this.type,
-    required this.isDark,
   });
 
   final String message;
   final AppSnackBarType type;
-  final bool isDark;
 
   @override
   Widget build(BuildContext context) {
@@ -78,12 +75,12 @@ class _Toast extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 12, 16, 12),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF2C2C2E) : TColors.white,
+        color: TColors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: isDark ? Colors.white12 : TColors.hammeTrack),
+        border: Border.all(color: TColors.hammeTrack),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.08),
+            color: Colors.black.withValues(alpha: 0.08),
             blurRadius: 24,
             offset: const Offset(0, 8),
           ),
@@ -95,7 +92,7 @@ class _Toast extends StatelessWidget {
             width: 32,
             height: 32,
             decoration: BoxDecoration(
-              color: accent.withValues(alpha: isDark ? 0.25 : 0.12),
+              color: accent.withValues(alpha: 0.12),
               shape: BoxShape.circle,
             ),
             child: Icon(icon, size: 18, color: accent),
@@ -109,7 +106,7 @@ class _Toast extends StatelessWidget {
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
                 height: 1.3,
-                color: isDark ? TColors.white : TColors.textPrimary,
+                color: TColors.textPrimary,
               ),
             ),
           ),

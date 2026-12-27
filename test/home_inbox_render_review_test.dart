@@ -32,6 +32,7 @@ void main() {
     SharedPreferences.setMockInitialValues({
       'onboarding_name': 'Sofia',
       'onboarding_username': 'soooofiayy',
+      'onboarding_social_platform': 'Instagram',
     });
     dotenv.loadFromString(
       envString: 'SHARE_LINK_BASE=https://example.test/poll',

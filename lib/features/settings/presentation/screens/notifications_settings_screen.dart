@@ -36,7 +36,7 @@ class _NotificationsSettingsScreenState
         padding: const EdgeInsets.fromLTRB(20, 13, 20, 40),
         children: [
           Material(
-            color: SettingsColors.card(context),
+            color: SettingsColors.card,
             borderRadius: BorderRadius.circular(20),
             clipBehavior: Clip.antiAlias,
             child: Padding(

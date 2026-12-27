@@ -74,7 +74,11 @@ class HomeScreen extends ConsumerWidget {
                             child: GestureDetector(
                               onTap: () {
                                 Clipboard.setData(
-                                  ClipboardData(text: shareLink),
+                                  ClipboardData(
+                                    text: AppConstants.buildUserCopyLink(
+                                      shareCode,
+                                    ),
+                                  ),
                                 );
                                 AppSnackBar.show(
                                   context,

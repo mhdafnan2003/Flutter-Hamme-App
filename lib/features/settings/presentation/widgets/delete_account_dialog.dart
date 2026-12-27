@@ -25,11 +25,8 @@ class _DeleteAccountDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = dark ? Colors.white : TColors.black;
-
     return Dialog(
-      backgroundColor: dark ? const Color(0xFF242428) : Colors.white,
+      backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
@@ -64,7 +61,7 @@ class _DeleteAccountDialog extends StatelessWidget {
                 fontFamily: TFonts.nunito,
                 fontWeight: FontWeight.w900,
                 fontSize: 22,
-                color: textColor,
+                color: TColors.black,
               ),
             ),
             const SizedBox(height: 10),
@@ -76,7 +73,7 @@ class _DeleteAccountDialog extends StatelessWidget {
                 fontWeight: FontWeight.w600,
                 fontSize: 15,
                 height: 1.35,
-                color: dark ? const Color(0xFFB8BBC2) : TColors.darkerGrey,
+                color: TColors.darkerGrey,
               ),
             ),
             const SizedBox(height: 24),

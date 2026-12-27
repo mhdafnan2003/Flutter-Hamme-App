@@ -225,7 +225,7 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
               ),
               counterText: '${_details.text.length}/$kReportDetailsMaxLength',
               filled: true,
-              fillColor: _panelColor(context),
+              fillColor: _panelColor,
               contentPadding: const EdgeInsets.all(16),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(20),
@@ -318,10 +318,7 @@ const TextStyle _titleStyle = TextStyle(
   height: 1.25,
 );
 
-Color _panelColor(BuildContext context) =>
-    Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFF242428)
-        : TColors.hammeSurface;
+const Color _panelColor = TColors.hammeSurface;
 
 class _SheetHeader extends StatelessWidget {
   const _SheetHeader({this.onBack, this.onClose});
@@ -375,7 +372,7 @@ class _Panel extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Material(
-        color: _panelColor(context),
+        color: _panelColor,
         borderRadius: BorderRadius.circular(20),
         clipBehavior: Clip.antiAlias,
         child: child,
@@ -436,17 +433,15 @@ class _SubmitButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final foreground = dark ? Colors.black : Colors.white;
     return SizedBox(
       height: 58,
       child: ElevatedButton(
         onPressed: loading ? null : onPressed,
         style: ElevatedButton.styleFrom(
           elevation: 0,
-          backgroundColor: dark ? Colors.white : Colors.black,
-          foregroundColor: foreground,
-          disabledBackgroundColor: dark ? Colors.white : Colors.black,
+          backgroundColor: Colors.black,
+          foregroundColor: Colors.white,
+          disabledBackgroundColor: Colors.black,
           side: BorderSide.none,
           padding: EdgeInsets.zero,
           shape: RoundedRectangleBorder(
@@ -455,14 +450,14 @@ class _SubmitButton extends StatelessWidget {
         ),
         child:
             loading
-                ? CupertinoActivityIndicator(color: foreground)
+                ? const CupertinoActivityIndicator(color: Colors.white)
                 : Text(
                   label,
                   style: TextStyle(
                     fontFamily: TFonts.nunito,
                     fontWeight: FontWeight.w900,
                     fontSize: 18,
-                    color: foreground,
+                    color: Colors.white,
                   ),
                 ),
       ),

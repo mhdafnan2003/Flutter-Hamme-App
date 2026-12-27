@@ -224,14 +224,9 @@ class _BlockedUsersScreenState extends ConsumerState<BlockedUsersScreen> {
   }
 }
 
-bool _isDark(BuildContext context) =>
-    Theme.of(context).brightness == Brightness.dark;
+const Color _sectionColor = TColors.hammeSurface;
 
-Color _sectionColor(BuildContext context) =>
-    _isDark(context) ? const Color(0xFF242428) : TColors.hammeSurface;
-
-Color _avatarColor(BuildContext context) =>
-    _isDark(context) ? const Color(0xFF34343A) : const Color(0xFFE5E7EB);
+const Color _avatarColor = Color(0xFFE5E7EB);
 
 class _Section extends StatelessWidget {
   const _Section({required this.title, required this.children});
@@ -257,7 +252,7 @@ class _Section extends StatelessWidget {
           ),
         ),
         Material(
-          color: _sectionColor(context),
+          color: _sectionColor,
           borderRadius: BorderRadius.circular(28),
           clipBehavior: Clip.antiAlias,
           child: Column(
@@ -322,7 +317,7 @@ class _AnonymousVotersTile extends StatelessWidget {
         height: 48,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: _avatarColor(context),
+          color: _avatarColor,
         ),
         clipBehavior: Clip.antiAlias,
         child: ImageFiltered(
@@ -448,7 +443,7 @@ class _UserAvatar extends StatelessWidget {
       height: 48,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: _avatarColor(context),
+        color: _avatarColor,
       ),
       clipBehavior: Clip.antiAlias,
       child:
@@ -478,18 +473,12 @@ class _PillButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = _isDark(context);
-    final background =
-        dark
-            ? const Color(0xFF34343A)
-            : onPageBackground
-            ? TColors.hammeSurface
-            : Colors.white;
     return TextButton(
       onPressed: onPressed,
       style: TextButton.styleFrom(
-        backgroundColor: background,
-        foregroundColor: dark ? Colors.white : Colors.black,
+        backgroundColor:
+            onPageBackground ? TColors.hammeSurface : Colors.white,
+        foregroundColor: Colors.black,
         minimumSize: const Size(0, 44),
         padding: const EdgeInsets.symmetric(horizontal: 16),
         shape: const StadiumBorder(),

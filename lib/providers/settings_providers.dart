@@ -7,34 +7,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../features/profile/data/datasources/profile_remote_data_source.dart';
 import 'api_providers.dart';
 
-const _themeModeKey = 'settings_theme_mode';
 const _matchNotificationsKey = 'settings_match_notifications';
 const _messageNotificationsKey = 'settings_message_notifications';
 const _reminderNotificationsKey = 'settings_reminder_notifications';
 // The account whose notification change hasn't reached the server yet.
 const _notificationsPendingUserKey = 'settings_notifications_pending_user';
-
-/// The app's theme mode: the choice saved by the former Appearance screen,
-/// else the system setting. (There is no in-app control any more.)
-class ThemeModeController extends StateNotifier<ThemeMode> {
-  ThemeModeController() : super(ThemeMode.system) {
-    _load();
-  }
-
-  Future<void> _load() async {
-    final preferences = await SharedPreferences.getInstance();
-    if (!mounted) return;
-    state = switch (preferences.getString(_themeModeKey)) {
-      'light' => ThemeMode.light,
-      'dark' => ThemeMode.dark,
-      _ => ThemeMode.system,
-    };
-  }
-}
-
-final themeModeProvider = StateNotifierProvider<ThemeModeController, ThemeMode>(
-  (_) => ThemeModeController(),
-);
 
 @immutable
 class NotificationSettings {

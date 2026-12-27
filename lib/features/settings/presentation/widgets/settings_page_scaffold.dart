@@ -5,24 +5,16 @@ import 'package:go_router/go_router.dart';
 import '../../../../utils/constants/fonts.dart';
 import '../../../profile/presentation/utils/profile_icons.dart';
 
-/// Colours of the Profile + Settings design, with dark-theme variants.
+/// Colours of the Profile + Settings design.
 abstract final class SettingsColors {
   static const Color sectionLabel = Color(0xFF868B94);
   static const Color destructive = Color(0xFFFF0000);
   static const Color switchOn = Color(0xFF34C759);
   static const Color switchOff = Color(0xFFE2E2E5);
 
-  static Color card(BuildContext context) =>
-      _isDark(context) ? const Color(0xFF242428) : const Color(0xFFF6F7F9);
-
-  static Color iconCircle(BuildContext context) =>
-      _isDark(context) ? const Color(0xFF34343A) : const Color(0xFFE7EBEE);
-
-  static Color text(BuildContext context) =>
-      _isDark(context) ? Colors.white : Colors.black;
-
-  static bool _isDark(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark;
+  static const Color card = Color(0xFFF6F7F9);
+  static const Color iconCircle = Color(0xFFE7EBEE);
+  static const Color text = Colors.black;
 }
 
 /// Goes back, or home when this page was opened directly (e.g. a deep link).
@@ -42,7 +34,7 @@ class SettingsHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = SettingsColors.text(context);
+    final color = SettingsColors.text;
     return SizedBox(
       height: 63,
       width: double.infinity,
@@ -153,7 +145,7 @@ class SettingsSection extends StatelessWidget {
           ),
         ),
         Material(
-          color: SettingsColors.card(context),
+          color: SettingsColors.card,
           borderRadius: BorderRadius.circular(20),
           clipBehavior: Clip.antiAlias,
           child: Padding(
@@ -195,7 +187,7 @@ class SettingsTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = foregroundColor ?? SettingsColors.text(context);
+    final color = foregroundColor ?? SettingsColors.text;
     return InkWell(
       onTap: onTap,
       child: ConstrainedBox(
@@ -208,7 +200,7 @@ class SettingsTile extends StatelessWidget {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: SettingsColors.iconCircle(context),
+                  color: SettingsColors.iconCircle,
                   shape: BoxShape.circle,
                 ),
                 alignment: Alignment.center,
