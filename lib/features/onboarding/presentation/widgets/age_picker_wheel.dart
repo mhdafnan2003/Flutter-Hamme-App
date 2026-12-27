@@ -106,8 +106,8 @@ class _PickerChevron extends StatelessWidget {
             quarterTurns: pointsRight ? 1 : 3,
             child: SvgPicture.asset(
               TImages.iconPickerChevron,
-              width: 12,
-              height: 12,
+              width: 9,
+              height: 9,
             ),
           ),
         ),
