@@ -408,6 +408,7 @@ void main() {
 
   for (final (size, scale) in [
     (const Size(320, 568), 1.0),
+    (const Size(360, 800), 1.0),
     (const Size(320, 568), 2.0),
     (const Size(393, 852), 2.0),
   ]) {

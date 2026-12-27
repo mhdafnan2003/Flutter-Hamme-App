@@ -24,14 +24,19 @@ Future<bool?> showNotificationPromptSheet(BuildContext context) {
       duration: Duration(milliseconds: 450),
       reverseDuration: Duration(milliseconds: 250),
     ),
-    builder: (_) => const NotificationPromptSheet(),
+    // The sheet's default text style spaces letters out, the design does not.
+    builder:
+        (_) => DefaultTextStyle.merge(
+          style: const TextStyle(letterSpacing: 0),
+          child: const NotificationPromptSheet(),
+        ),
   );
 }
 
 class NotificationPromptSheet extends StatelessWidget {
   const NotificationPromptSheet({super.key});
 
-  static const _circleColor = Color(0xFFEFF4FF);
+  static const _circleColor = Color(0xFFF0F5FF);
 
   @override
   Widget build(BuildContext context) {
@@ -63,7 +68,8 @@ class NotificationPromptSheet extends StatelessWidget {
           ),
           const SizedBox(height: 39),
           const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 55),
+            // Less on the right, so narrow phones break the line as designed.
+            padding: EdgeInsets.only(left: 55, right: 24),
             child: SizedBox(
               width: double.infinity,
               child: Text(
@@ -81,7 +87,7 @@ class NotificationPromptSheet extends StatelessWidget {
           const SizedBox(height: 21),
           for (final (index, text) in TTexts.notificationPromptItems.indexed)
             Padding(
-              padding: EdgeInsets.fromLTRB(39, index == 0 ? 0 : 10, 39, 0),
+              padding: EdgeInsets.fromLTRB(39, index == 0 ? 0 : 12, 39, 0),
               child: _PromptItem(text),
             ),
           const SizedBox(height: 30),
@@ -108,12 +114,13 @@ class _PromptItem extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      constraints: const BoxConstraints(minHeight: 70),
+      constraints: const BoxConstraints(minHeight: 68),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       alignment: Alignment.centerLeft,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE8E8EC), width: 1.5),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 4)],
       ),
       child: Text(
         text,
