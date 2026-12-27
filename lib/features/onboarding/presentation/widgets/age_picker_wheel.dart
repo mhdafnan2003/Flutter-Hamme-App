@@ -122,6 +122,10 @@ class _AgePickerItem extends StatelessWidget {
   final int age;
   final int selectedAge;
 
+  // CupertinoPicker draws unselected rows at 44.7% opacity, so this dark grey
+  // shows as Figma's 0xFFA9A9A9 on white.
+  static const _inactiveColor = Color(0xFF3F3F3F);
+
   @override
   Widget build(BuildContext context) {
     final distance = age - selectedAge;
@@ -134,7 +138,7 @@ class _AgePickerItem extends StatelessWidget {
         fontFamily: TFonts.nunito,
         fontSize: 20,
         fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
-        color: isSelected ? Colors.black : TColors.hammePickerInactive,
+        color: isSelected ? Colors.black : _inactiveColor,
         height: 27 / 20,
       ),
     );
@@ -151,8 +155,8 @@ class _AgePickerItem extends StatelessWidget {
             end: Alignment.bottomCenter,
             colors:
                 fadeDown
-                    ? const [TColors.hammePickerInactive, Colors.white]
-                    : const [Colors.white, TColors.hammePickerInactive],
+                    ? const [_inactiveColor, Colors.white]
+                    : const [Colors.white, _inactiveColor],
           ).createShader(bounds);
         },
         child: label,
