@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hamme_app/core/widgets/app_close_circle_button.dart';
+import 'package:hamme_app/core/widgets/emoji_image.dart';
 import 'package:hamme_app/models/interaction_record.dart';
 import 'package:hamme_app/utils/constants/fonts.dart';
 import 'match_success_overlay.dart' show MatchAvatar;
@@ -91,7 +92,7 @@ class PollNotAMatchOverlay extends StatelessWidget {
                                       ),
                                     ),
                                     const SizedBox(height: 12),
-                                    Text(
+                                    EmojiText(
                                       '$otherName chose something else.\nyou\'ll never know 😭',
                                       textAlign: TextAlign.center,
                                       style: const TextStyle(

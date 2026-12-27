@@ -1,5 +1,7 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/emoji_image.dart';
 import '../constants/colors.dart';
 import '../constants/fonts.dart';
 
@@ -62,12 +64,12 @@ class _Toast extends StatelessWidget {
   Widget build(BuildContext context) {
     final (IconData icon, Color accent) = switch (type) {
       AppSnackBarType.success => (
-        Icons.check_rounded,
+        CupertinoIcons.checkmark_alt,
         TColors.hammePrimaryDark,
       ),
-      AppSnackBarType.error => (Icons.priority_high_rounded, TColors.error),
+      AppSnackBarType.error => (CupertinoIcons.exclamationmark, TColors.error),
       AppSnackBarType.info => (
-        Icons.info_outline_rounded,
+        CupertinoIcons.info,
         TColors.hammePrimaryDark,
       ),
     };
@@ -99,7 +101,7 @@ class _Toast extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(
+            child: EmojiText(
               message,
               style: TextStyle(
                 fontFamily: TFonts.nunito,

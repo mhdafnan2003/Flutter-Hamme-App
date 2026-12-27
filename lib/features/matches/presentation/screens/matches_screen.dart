@@ -323,10 +323,11 @@ class _MatchTile extends StatelessWidget {
                 color: Color(0xFFF2F2F7),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
-                CupertinoIcons.xmark,
-                color: Colors.black54,
-                size: 16,
+              alignment: Alignment.center,
+              child: SvgPicture.asset(
+                'assets/icons/icon_line/close_bold.svg',
+                width: 12,
+                height: 12,
               ),
             ),
           ),

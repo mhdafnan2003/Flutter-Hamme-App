@@ -145,7 +145,7 @@ void main() {
           'assets/icons/emoji_friend.png',
           'assets/icons/emoji_frenemy.png',
           'assets/icons/emoji_monkey.png',
-          'assets/icons/copy.png',
+          'assets/icons/emoji_link.png',
         ]) {
           await precacheImage(AssetImage(path), key.currentContext!);
         }

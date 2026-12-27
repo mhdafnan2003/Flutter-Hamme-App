@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/widgets/emoji_image.dart';
 import '../../../../utils/constants/fonts.dart';
 
 /// Asks once more after someone left the Pro page from "Who sent this".
@@ -56,7 +57,7 @@ class WhoIsThisDialog extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-              child: Text(
+              child: EmojiText(
                 _question,
                 textAlign: TextAlign.center,
                 style: _textStyle,

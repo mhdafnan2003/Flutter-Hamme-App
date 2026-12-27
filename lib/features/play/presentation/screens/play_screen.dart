@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hamme_app/core/widgets/anonymous_photo.dart';
@@ -19,6 +20,7 @@ import 'package:hamme_app/models/interaction_type.dart';
 import 'package:hamme_app/models/interaction_result.dart';
 import 'package:hamme_app/models/match_record.dart';
 import 'package:hamme_app/models/play_limit_status.dart';
+import 'package:hamme_app/features/profile/presentation/utils/profile_icons.dart';
 import 'package:hamme_app/providers/auth_providers.dart';
 import 'package:hamme_app/providers/billing_providers.dart';
 import 'package:hamme_app/providers/interaction_providers.dart';
@@ -1548,7 +1550,7 @@ class _NotAMatchViewState extends ConsumerState<_NotAMatchView>
                         height: 38,
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
-                          child: Text(
+                          child: EmojiText(
                             '$otherName chose something else.\nyou’ll never know 😭',
                             textAlign: TextAlign.center,
                             style: const TextStyle(
@@ -1821,12 +1823,16 @@ class _NotAMatchViewState extends ConsumerState<_NotAMatchView>
                               ),
                             ),
                           ),
-                          const Positioned(
-                            right: 16,
-                            child: Icon(
-                              CupertinoIcons.arrow_right,
-                              color: Colors.black87,
-                              size: 20,
+                          Positioned(
+                            right: 14,
+                            child: SvgPicture.asset(
+                              ProfileIcons.arrowRight,
+                              width: 24,
+                              height: 24,
+                              colorFilter: const ColorFilter.mode(
+                                Color(0xFF222222),
+                                BlendMode.srcIn,
+                              ),
                             ),
                           ),
                         ],

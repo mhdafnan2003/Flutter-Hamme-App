@@ -1,8 +1,10 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../../providers/safety_providers.dart';
+import '../../../../utils/constants/fonts.dart';
 import '../../../../utils/popups/app_snack_bar.dart';
 import '../../domain/models/report_result.dart';
 import '../../domain/models/safety_target.dart';
@@ -36,35 +38,19 @@ Future<void> showSafetyActions(
   final navigator = Navigator.of(context, rootNavigator: true);
   final messenger = ScaffoldMessenger.maybeOf(context);
 
-  final action = await showCupertinoModalPopup<_SafetyAction>(
+  final action = await showModalBottomSheet<_SafetyAction>(
     context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    backgroundColor: const Color(0xFFF6F7F9),
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    clipBehavior: Clip.antiAlias,
     builder:
-        (sheetContext) => CupertinoActionSheet(
-          title: Text(_sheetTitle(target)),
-          actions: [
-            if (offerHide && target.canHide)
-              CupertinoActionSheetAction(
-                onPressed:
-                    () => Navigator.of(sheetContext).pop(_SafetyAction.hide),
-                child: const Text('Hide this vote'),
-              ),
-            CupertinoActionSheetAction(
-              isDestructiveAction: true,
-              onPressed:
-                  () => Navigator.of(sheetContext).pop(_SafetyAction.report),
-              child: const Text(SafetyTexts.report),
-            ),
-            CupertinoActionSheetAction(
-              isDestructiveAction: true,
-              onPressed:
-                  () => Navigator.of(sheetContext).pop(_SafetyAction.block),
-              child: const Text(SafetyTexts.block),
-            ),
-          ],
-          cancelButton: CupertinoActionSheetAction(
-            onPressed: () => Navigator.of(sheetContext).pop(),
-            child: safetyNeutralLabel(sheetContext, 'Cancel'),
-          ),
+        (_) => _SafetyActionSheet(
+          title: _sheetTitle(target),
+          offerHide: offerHide && target.canHide,
         ),
   );
   if (action == null || !navigator.mounted) return;
@@ -185,6 +171,129 @@ Future<void> _runAction(
               : SafetyTexts.couldNotBlock,
         );
       }
+  }
+}
+
+/// The sheet with an icon for each choice (design "iPhone 16 - 243").
+/// A tap outside or a swipe down closes it.
+class _SafetyActionSheet extends StatelessWidget {
+  const _SafetyActionSheet({required this.title, required this.offerHide});
+
+  /// Read out by screen readers: the design shows no title.
+  final String title;
+  final bool offerHide;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      namesRoute: true,
+      label: title,
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.only(bottom: 5),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 12),
+              Container(
+                width: 32,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF999999),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 2),
+              if (offerHide)
+                const _SafetyActionRow(
+                  action: _SafetyAction.hide,
+                  label: 'Hide this vote',
+                  icon: Icon(
+                    CupertinoIcons.eye_slash_fill,
+                    size: 19,
+                    color: Color(0xFF222222),
+                  ),
+                ),
+              _SafetyActionRow(
+                action: _SafetyAction.report,
+                label: SafetyTexts.report,
+                icon: SvgPicture.asset(
+                  'assets/icons/sender_hints/report.svg',
+                  width: 20,
+                  height: 20,
+                ),
+              ),
+              _SafetyActionRow(
+                action: _SafetyAction.block,
+                label: SafetyTexts.block,
+                color: const Color(0xFFFF0000),
+                icon: SvgPicture.asset(
+                  'assets/icons/sender_hints/block.svg',
+                  width: 20,
+                  height: 20,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SafetyActionRow extends StatelessWidget {
+  const _SafetyActionRow({
+    required this.action,
+    required this.label,
+    required this.icon,
+    this.color = Colors.black,
+  });
+
+  final _SafetyAction action;
+  final String label;
+  final Widget icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      child: CupertinoButton(
+        onPressed: () => Navigator.of(context).pop(action),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+        pressedOpacity: 0.5,
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              alignment: Alignment.center,
+              decoration: const BoxDecoration(
+                color: Color(0xFFE7EBEE),
+                shape: BoxShape.circle,
+              ),
+              child: icon,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontFamily: TFonts.nunito,
+                  fontSize: 16,
+                  height: 22 / 16,
+                  fontWeight: FontWeight.w700,
+                  color: color,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

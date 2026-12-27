@@ -466,6 +466,30 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
   }
+  testWidgets('report sheet shows the design icons', (tester) async {
+    await pumpScreen(
+      tester,
+      const PlayScreen(),
+      const Size(393, 852),
+      queue: true,
+    );
+    await tester.tap(find.byTooltip('Report or block Aneet padda'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    final row = tester.getRect(find.text('Report user'));
+    expect(row.left, 70);
+    // Closer than a pixel to the design (672 and 736).
+    expect(row.center.dy, closeTo(717, 1));
+    expect(tester.getRect(find.text('Block user')).center.dy, closeTo(781, 1));
+    await screenshot(tester, 'report-sheet');
+    // A tap outside closes it.
+    await tester.tapAt(const Offset(200, 100));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Report user'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('matches empty and populated render with actual fonts', (
     tester,
   ) async {

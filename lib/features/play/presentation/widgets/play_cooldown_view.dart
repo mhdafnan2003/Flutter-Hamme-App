@@ -1,12 +1,12 @@
 import 'dart:async';
-import 'dart:ui' as ui;
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hamme_app/core/widgets/anonymous_photo.dart';
 import 'package:hamme_app/features/shared/presentation/widgets/attention_effects.dart';
 import 'package:hamme_app/models/play_limit_status.dart';
 import 'package:hamme_app/utils/constants/fonts.dart';
+import 'package:hamme_app/utils/constants/image_strings.dart';
 
 class PlayCooldownView extends StatefulWidget {
   const PlayCooldownView({
@@ -298,18 +298,7 @@ class _CountdownCard extends StatelessWidget {
                   alignment: Alignment.center,
                   children: [
                     // Same blurred placeholder shown for anonymous play cards.
-                    ImageFiltered(
-                      imageFilter: ui.ImageFilter.blur(sigmaX: 2, sigmaY: 2),
-                      child: const CircleAvatar(
-                        radius: _avatarSize / 2,
-                        backgroundColor: Color(0xFFD7D7D7),
-                        child: Icon(
-                          CupertinoIcons.person_fill,
-                          color: Color(0xFFAAAAAA),
-                          size: 58,
-                        ),
-                      ),
-                    ),
+                    const AnonymousPhoto(size: _avatarSize, crispEdge: false),
                     Image.asset(
                       'assets/images/lock.png',
                       width: 32,
@@ -470,10 +459,12 @@ class _PlayNowButton extends StatelessWidget {
                     color: Colors.white.withValues(alpha: 0.18),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(
-                    Icons.all_inclusive_rounded,
-                    color: Color(0xFF6D6D6D),
-                    size: 34,
+                  alignment: Alignment.center,
+                  child: Image.asset(
+                    TImages.proInfinity,
+                    width: 32,
+                    height: 32,
+                    excludeFromSemantics: true,
                   ),
                 ),
               ),

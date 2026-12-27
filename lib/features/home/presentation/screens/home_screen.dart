@@ -102,7 +102,7 @@ class HomeScreen extends ConsumerWidget {
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     Image.asset(
-                                      'assets/icons/copy.png',
+                                      'assets/icons/emoji_link.png',
                                       width: 16,
                                       height: 16,
                                     ),

@@ -58,7 +58,7 @@ class DatePickerWheels extends StatelessWidget {
             child: Icon(
               CupertinoIcons.play_arrow_solid,
               color: TColors.hammeAccentBlue,
-              size: 14,
+              size: 10,
             ),
           ),
         ),
@@ -67,7 +67,7 @@ class DatePickerWheels extends StatelessWidget {
           child: const Icon(
             CupertinoIcons.play_arrow_solid,
             color: TColors.hammeAccentBlue,
-            size: 14,
+            size: 10,
           ),
         ),
         Row(

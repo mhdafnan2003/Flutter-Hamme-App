@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/widgets/emoji_image.dart';
 import '../../../../core/widgets/gradient_button.dart';
 import '../../../../utils/constants/fonts.dart';
 import '../../../../utils/constants/image_strings.dart';
@@ -126,7 +127,7 @@ class _PromptItem extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 4)],
       ),
-      child: Text(
+      child: EmojiText(
         text,
         style: const TextStyle(
           fontFamily: TFonts.nunito,

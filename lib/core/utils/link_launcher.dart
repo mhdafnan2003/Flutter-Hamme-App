@@ -124,7 +124,7 @@ Future<void> showSupportEmailDialog(BuildContext context) {
     context: context,
     builder:
         (dialogContext) => AlertDialog(
-          icon: const Icon(Icons.mail_outline_rounded),
+          icon: const Icon(CupertinoIcons.mail),
           title: const Text('Contact Hamme'),
           content: const Column(
             mainAxisSize: MainAxisSize.min,

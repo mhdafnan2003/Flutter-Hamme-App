@@ -44,7 +44,7 @@ Future<bool> showOnboardingValidationDialog(
         context: context,
         builder:
             (context) => AlertDialog(
-              icon: const Icon(Icons.error_outline_rounded),
+              icon: const Icon(CupertinoIcons.exclamationmark_circle),
               title: Text(title),
               content: Text(message),
               actions: [

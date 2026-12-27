@@ -97,7 +97,6 @@ void main() {
     await tap(tester, find.byTooltip(anonymousCardControl));
     expect(find.text('Report user'), findsOneWidget);
     expect(find.text('Block user'), findsOneWidget);
-    expect(find.text('Cancel'), findsOneWidget);
     // Hiding stays in the Inbox.
     expect(find.text('Hide this vote'), findsNothing);
 
